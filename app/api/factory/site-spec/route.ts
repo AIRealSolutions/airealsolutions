@@ -60,7 +60,9 @@ export async function POST(request: Request) {
     }
 
     const { model, effort, prices, multiplier, source } = await pickModel(user, project.id, { stage: STAGE, agent: AGENT, task: "site_spec" });
-    const credits = await creditCost(user, AGENT, multiplier, 250);
+    // A free project costs nothing until its GitHub repo; the database enforces this at reserve time too.
+    const free = await userRest<boolean>(user, "rpc/factory_project_free_phase", { method: "POST", body: JSON.stringify({ p_project: project.id }) }).catch(() => false);
+    const credits = free ? 0 : await creditCost(user, AGENT, multiplier, 250);
     const runId = await userRest<string>(user, "rpc/factory_agent_run_reserve", {
       method: "POST",
       body: JSON.stringify({ p_project: project.id, p_agent: AGENT, p_stage: STAGE, p_model: model, p_credits: credits, p_summary: `Site Spec for ${project.name}` }),
