@@ -58,7 +58,7 @@ export default function DeliveryPanel({ projectSlug }: { projectSlug: string }) 
       n: "01", title: "GitHub repository", need: c.github ? null : "GITHUB_TOKEN",
       done: Boolean(i?.github_repo),
       info: i?.github_repo ? <a href={i.github_url || "#"} target="_blank" rel="noreferrer">{i.github_repo}</a> : c.template ? `Starts from template ${c.template}` : "Private repo with a starter README",
-      action: !i?.github_repo && <button className="button button-primary" disabled={!!busy || !c.github} onClick={() => void run("github")}>Create repository</button>,
+      action: !i?.github_repo && <button className="button button-primary" disabled={!!busy || !c.github} onClick={() => void run("github")}>Create repository · 100 credits</button>,
     },
     {
       n: "02", title: "Supabase database", need: c.supabase ? (c.encryption ? null : "INTEGRATIONS_ENCRYPTION_KEY") : "SUPABASE_ACCESS_TOKEN",

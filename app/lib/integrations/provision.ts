@@ -3,7 +3,10 @@
 // Every step is idempotent: run it again and it reuses what already exists.
 import { randomBytes } from "node:crypto";
 import { gh, sb, vc } from "./platform";
-import { type FactoryUser, HttpError, encryptJson, userRest } from "./server";
+import { type FactoryUser, HttpError, encryptJson, serviceRpc, userRest } from "./server";
+
+/** Factory Credits charged to the project's owner when it gets its own GitHub repository. */
+export const GITHUB_REPO_CREDITS = 100;
 
 export const ACTIONS = ["github", "supabase", "vercel", "link", "deploy", "domain", "refresh"] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -87,17 +90,26 @@ async function createRepo(user: FactoryUser, p: Project, infra: Infra | null) {
   const name = safeName(p.slug);
   const description = `${p.name}, built by the AI Real Solutions Factory`;
   const template = process.env.GITHUB_TEMPLATE_REPO; // "owner/repo" marked as a template on GitHub
+  // The project's owner pays before GitHub is asked; a project that already paid is not charged again.
+  await serviceRpc("factory_repo_charge", { p_project: p.id, p_credits: GITHUB_REPO_CREDITS, p_action: "charge" });
   let repo: { id: number; full_name: string; html_url: string };
   try {
-    repo = template
-      ? await gh(`/repos/${template}/generate`, { method: "POST", body: { owner, name, description, private: true } })
-      : await gh(owner.toLowerCase() === me.login.toLowerCase() ? "/user/repos" : `/orgs/${owner}/repos`, {
-          method: "POST",
-          body: { name, description, private: true, auto_init: true },
-        });
+    try {
+      repo = template
+        ? await gh(`/repos/${template}/generate`, { method: "POST", body: { owner, name, description, private: true } })
+        : await gh(owner.toLowerCase() === me.login.toLowerCase() ? "/user/repos" : `/orgs/${owner}/repos`, {
+            method: "POST",
+            body: { name, description, private: true, auto_init: true },
+          });
+    } catch (e) {
+      if (!(e instanceof HttpError && e.status === 422)) throw e;
+      repo = await gh(`/repos/${owner}/${name}`); // already exists: adopt it
+    }
   } catch (e) {
-    if (!(e instanceof HttpError && e.status === 422)) throw e;
-    repo = await gh(`/repos/${owner}/${name}`); // already exists: adopt it
+    // No repository came of it: give the owner their credits back.
+    await serviceRpc("factory_repo_charge", { p_project: p.id, p_credits: GITHUB_REPO_CREDITS, p_action: "refund" })
+      .catch((err) => console.error("[provision] repo credit refund failed", err));
+    throw e;
   }
   await setProjectUrls(user, p.id, repo.html_url, null);
   return { github_repo: repo.full_name, github_repo_id: repo.id, github_url: repo.html_url };
