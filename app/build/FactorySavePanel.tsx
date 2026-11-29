@@ -65,6 +65,14 @@ export default function FactorySavePanel({ form, brief }: Props) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [allowance, setAllowance] = useState<{ free_left: number; next_cost: number } | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    rest("rpc/factory_my_project_allowance", session, { method: "POST", body: "{}" })
+      .then((rows) => setAllowance(Array.isArray(rows) && rows[0] ? rows[0] : null))
+      .catch(() => setAllowance(null));
+  }, [session]);
   const [savedSlug, setSavedSlug] = useState("");
 
   useEffect(() => {
@@ -217,6 +225,9 @@ export default function FactorySavePanel({ form, brief }: Props) {
     </div> : <div className="factory-save-actions">
       <p>Signed in as <strong>{session.user.email || email}</strong></p>
       <button className="button button-primary" type="button" disabled={busy || !!savedSlug} onClick={saveProject}>{savedSlug ? "Saved to Factory" : busy ? "Saving…" : "Save Project to Factory"}</button>
+      {!savedSlug && allowance && <p className="factory-note">{allowance.free_left > 0
+        ? `Free project: you have ${allowance.free_left} of 2 free projects left. Free projects cost no credits until their GitHub repository (100 credits).`
+        : `Your 2 free projects are used. Saving this project costs ${allowance.next_cost} credits.`}</p>}
       {savedSlug && <a className="button button-secondary" href={`/factory/projects/${savedSlug}`}>Open Project Workspace</a>}
     </div>}
     {message && <p className="factory-note" role="status">{message}</p>}
