@@ -22,23 +22,29 @@ async function fetchUser(token:string){
   if(!response.ok||!data?.id)throw new Error("Could not verify this Factory session.");
   return data as {id:string;email?:string};
 }
-/** Is the signed-in user an AI Real Solutions administrator (factory_admins)? */
-async function isAdmin(token:string){
+/**
+ * Should the signed-in user start in the Office? Administrators (factory_admins) do. Office team members
+ * (assistant, CPA) do too, unless they own a Factory of their own: then My Factory is their primary space.
+ */
+async function startsInOffice(token:string,userId:string){
+  const headers={apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,"Content-Type":"application/json"};
   try{
-    const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/factory_is_admin`,{method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:"{}"});
+    const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/factory_is_admin`,{method:"POST",headers,body:"{}"});
     if(r.ok&&(await r.json())===true)return true;
-    // Office team members (assistant, CPA) also start in the Office.
-    const m=await fetch(`${SUPABASE_URL}/rest/v1/rpc/office_role`,{method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:"{}"});
-    return m.ok&&Boolean(await m.json());
+    const m=await fetch(`${SUPABASE_URL}/rest/v1/rpc/office_role`,{method:"POST",headers,body:"{}"});
+    if(!m.ok||!(await m.json()))return false;
+    const o=await fetch(`${SUPABASE_URL}/rest/v1/factory_memberships?user_id=eq.${encodeURIComponent(userId)}&role=eq.owner&select=organization_id&limit=1`,{headers});
+    const owned=o.ok?await o.json():[];
+    return !(Array.isArray(owned)&&owned.length>0);
   }catch{return false}
 }
-/** After signing in: a same-site ?next= path, else the Office for administrators, else the Factory dashboard. */
+/** After signing in: a same-site ?next= path, else the Office for administrators and Office-only team members, else My Factory. */
 async function goAfterSignIn(){
   const next=new URLSearchParams(window.location.search).get("next")||"";
   if(next.startsWith("/")&&!next.startsWith("//")&&!next.startsWith("/\\")){window.location.assign(next);return}
-  let token="";
-  try{token=JSON.parse(localStorage.getItem(SESSION_KEY)||"{}").access_token||""}catch{}
-  window.location.assign(token&&await isAdmin(token)?"/office":"/factory/dashboard");
+  let token="",userId="";
+  try{const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||"{}");token=saved.access_token||"";userId=saved.user?.id||""}catch{}
+  window.location.assign(token&&userId&&await startsInOffice(token,userId)?"/office":"/factory/dashboard");
 }
 function persist(session:Session){
   const expiresAt=session.expires_at||Math.floor(Date.now()/1000)+(session.expires_in||3600);
