@@ -12,7 +12,7 @@ import {
   type Chat, type Doc, type Gap, type Item, type Review, type Track, type Venture,
 } from "../types";
 
-type Tab = Track | DocKind | "advisor";
+type Tab = Track | DocKind | "advisor" | "repo";
 const toCents = (v: string) => { const n = Number(String(v).replace(/[$,\s]/g, "")); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null; };
 const quarterEnd = (d: string) => { const y = Number(d.slice(0, 4)), q = Math.floor((Number(d.slice(5, 7)) - 1) / 3); return new Date(Date.UTC(y, q * 3 + 3, 0)).toISOString().slice(0, 10); };
 const catLabel = (c: string) => CATEGORIES.find(([k]) => k === c)?.[1] || c;
@@ -86,7 +86,7 @@ export default function VenturePage({ slug }: { slug: string }) {
   if (!biz || !venture) return <section className={styles.page}><ErrorBox message={error} />{!error && <p className={styles.muted}>Loading…</p>}</section>;
   const owned = biz.relationship !== "client";
   const kinds = docKindsFor(biz.relationship);
-  const tabs: [Tab, string][] = [["production", "Production readiness"], ...(owned ? [["sale", "Sale readiness"] as [Tab, string]] : []), ...kinds.map((k) => [k, DOC_LABEL[k]] as [Tab, string]), ["advisor", "Advisor"]];
+  const tabs: [Tab, string][] = [["production", "Production readiness"], ...(owned ? [["sale", "Sale readiness"] as [Tab, string]] : []), ...kinds.map((k) => [k, DOC_LABEL[k]] as [Tab, string]), ["advisor", "Advisor"], ["repo", "Repo sync"]];
 
   return (
     <section className={`${styles.page} ${styles.pageWide}`}>
@@ -117,6 +117,7 @@ export default function VenturePage({ slug }: { slug: string }) {
       {tab === "license_offer" && <Licensing biz={biz} venture={venture} onSaved={(v) => setVenture(v)} onError={setError} />}
       {kinds.includes(tab as DocKind) && <DocEditor key={tab} biz={biz} kind={tab as DocKind} docs={docs.filter((d) => d.kind === tab)} items={items} addItems={addItems} onChanged={load} onMsg={setMsg} onError={setError} />}
       {tab === "advisor" && <Advisor biz={biz} ensureGoal={ensureGoal} addItems={addItems} onError={setError} />}
+      {tab === "repo" && <RepoSync biz={biz} onChanged={load} onMsg={setMsg} onError={setError} />}
     </section>
   );
 }
@@ -534,6 +535,118 @@ function Licensing({ biz, venture, onSaved, onError }: { biz: Business; venture:
         {saved && <small className={styles.muted}>Saved</small>}
         <button type="button" className="button button-primary" onClick={() => void save()}>Save</button>
       </div>
+    </article>
+  );
+}
+
+type SyncProposal = { kind: "task" | "readiness"; id: string; title: string; from: string; new_status: "done" | "doing"; evidence: string };
+type Sync = { id: string; repo: string; ref: string | null; commit_sha: string | null; summary: string | null; proposals: SyncProposal[]; applied: SyncProposal[]; model: string | null; created_at: string; applied_at: string | null };
+
+/** Read the business's GitHub repo with AI and check off the tasks and checklist items the code shows are done. */
+function RepoSync({ biz, onChanged, onMsg, onError }: { biz: Business; onChanged: () => Promise<void>; onMsg: (m: string) => void; onError: (m: string) => void }) {
+  const [repo, setRepo] = useState("");
+  const [fallback, setFallback] = useState<string | null>(null);
+  const [sync, setSync] = useState<Sync | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<"" | "run" | "apply" | "save">("");
+  const [ready, setReady] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      const b = (await officeRest<{ repo: string | null }[]>(`office_businesses?id=eq.${biz.id}&select=repo`))[0];
+      setRepo(b?.repo || "");
+      if (biz.factory_project_id) {
+        const p = (await officeRest<{ repository_url: string | null }[]>(`factory_projects?id=eq.${biz.factory_project_id}&select=repository_url`).catch(() => []))[0];
+        setFallback(p?.repository_url?.replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "") || null);
+      }
+      const last = (await officeRest<Sync[]>(`office_repo_syncs?business_id=eq.${biz.id}&select=*&order=created_at.desc&limit=1`))[0] || null;
+      show(last);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : "";
+      if (/repo/.test(m)) setReady(false); else onError(m || "Could not load.");
+    }
+  }, [biz.id, biz.factory_project_id, onError]);
+  useEffect(() => { void load(); }, [load]);
+
+  function show(s: Sync | null) {
+    setSync(s);
+    const applied = new Set((s?.applied || []).map((a) => a.id));
+    setPicked(new Set((s?.proposals || []).filter((p) => !applied.has(p.id)).map((p) => p.id)));
+  }
+  async function saveRepo() {
+    setBusy("save");
+    try {
+      const v = repo.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
+      await officePatch("office_businesses", `id=eq.${biz.id}`, { repo: v || null });
+      setRepo(v);
+      onMsg(v ? `Repo set to ${v}.` : "Repo cleared.");
+    } catch (e) { onError(e instanceof Error ? e.message : "Could not save. Use owner/name."); }
+    finally { setBusy(""); }
+  }
+  async function run() {
+    setBusy("run"); onMsg("");
+    try {
+      const r = await api<{ sync: Sync }>("/api/office/incubator/repo-sync", { method: "POST", body: JSON.stringify({ business_id: biz.id }) });
+      show(r.sync);
+      onMsg(r.sync.proposals.length ? `Found ${r.sync.proposals.length} item${r.sync.proposals.length === 1 ? "" : "s"} the code shows are done or under way. Review and apply.` : "Nothing new to check off: the open items aren't in the code yet.");
+    } catch (e) { onError(e instanceof Error ? e.message : "Repo sync failed."); }
+    finally { setBusy(""); }
+  }
+  async function apply() {
+    if (!sync || !picked.size) return;
+    setBusy("apply");
+    try {
+      const r = await api<{ applied: SyncProposal[] }>("/api/office/incubator/repo-sync", { method: "POST", body: JSON.stringify({ sync_id: sync.id, ids: [...picked] }) });
+      onMsg(`Updated ${r.applied.length} item${r.applied.length === 1 ? "" : "s"}.`);
+      await load();
+      await onChanged();
+    } catch (e) { onError(e instanceof Error ? e.message : "Could not apply."); }
+    finally { setBusy(""); }
+  }
+
+  if (!ready) return <article className={styles.card}><p className={styles.muted}>Run docs/office-repo-sync.sql in Supabase to turn on Repo sync.</p></article>;
+  const applied = new Set((sync?.applied || []).map((a) => a.id));
+  return (
+    <article className={styles.card}>
+      <div className={styles.cardHead}>
+        <div><h2>Repo sync</h2><small className={styles.muted}>An agent reads {biz.name}&apos;s GitHub repo (default branch) and finds the open tasks and checklist items the code shows are already done. Nothing changes until you apply.</small></div>
+      </div>
+      <div className={styles.rowEnd} style={{ justifyContent: "flex-start", flexWrap: "wrap", gap: 8 }}>
+        <label className={styles.field} style={{ flex: "1 1 260px" }}>GitHub repo (owner/name)
+          <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder={fallback ? `${fallback} (from the Factory project)` : "AIRealSolutions/my-repo"} />
+        </label>
+        <button type="button" className="button" disabled={!!busy} onClick={() => void saveRepo()}>Save</button>
+        <button type="button" className="button button-primary" disabled={!!busy || (!repo.trim() && !fallback)} onClick={() => void run()}>{busy === "run" ? "Reading the repo…" : "Sync from repo"}</button>
+      </div>
+      {sync && (
+        <div style={{ marginTop: 16 }}>
+          <small className={styles.muted}>
+            {sync.repo}{sync.ref ? ` @ ${sync.ref}` : ""}{sync.commit_sha ? ` (${sync.commit_sha.slice(0, 7)})` : ""} · {prettyDateTime(sync.created_at)}{sync.applied_at ? ` · applied ${sync.applied.length}` : ""}
+          </small>
+          {sync.summary && <p className={styles.timelineBody}>{sync.summary}</p>}
+          {sync.proposals.length > 0 ? (
+            <>
+              <ul style={{ listStyle: "none", padding: 0, margin: "12px 0" }}>
+                {sync.proposals.map((p) => (
+                  <li key={p.id} style={{ padding: "8px 0", borderTop: "1px solid var(--line)" }}>
+                    <label style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                      <input type="checkbox" disabled={applied.has(p.id)} checked={applied.has(p.id) || picked.has(p.id)}
+                        onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n; })} />
+                      <span>
+                        <strong>{p.title}</strong> <small className={styles.muted}>{p.kind === "task" ? "Task" : "Checklist"} · {p.from} → {p.new_status}{applied.has(p.id) ? " · applied" : ""}</small>
+                        <br /><small className={styles.muted}>{p.evidence}</small>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div className={styles.rowEnd}>
+                <button type="button" className="button button-primary" disabled={!!busy || !picked.size} onClick={() => void apply()}>{busy === "apply" ? "Applying…" : `Apply ${picked.size} selected`}</button>
+              </div>
+            </>
+          ) : <p className={styles.muted}>No open items are proven done by the code yet.</p>}
+        </div>
+      )}
     </article>
   );
 }
