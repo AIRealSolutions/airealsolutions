@@ -47,6 +47,9 @@ export function TaskRow({
           {task.estimate_min ? <small className={styles.muted}>{minutes(task.estimate_min)}</small> : null}
         </span>
       </div>
+      {!done && task.status !== "dropped" && (
+        <a className={styles.iconButton} href={`/office/assistant?task=${task.id}&title=${encodeURIComponent(task.title)}`} title="Have the assistant work on this task" aria-label={`Work on ${task.title} with the assistant`}>✦</a>
+      )}
       {onDrop && !done && (
         <button type="button" className={styles.iconButton} title="Drop this task" aria-label={`Drop ${task.title}`} onClick={() => onDrop(task)}>✕</button>
       )}

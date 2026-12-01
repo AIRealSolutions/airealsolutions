@@ -29,6 +29,10 @@ function detail(name: string, input: Record<string, unknown> = {}): string {
     case "draft_email": return `${v("to")}: ${v("subject")} (needs approval)`;
     case "draft_text": return `${v("to")} (needs approval)`;
     case "search_inbox": return v("query");
+    case "web_search": return v("query");
+    case "web_fetch": return v("url");
+    case "save_draft": return v("title");
+    case "break_down_task": return Array.isArray(input.steps) ? `${input.steps.length} steps` : "";
     case "add_time_block": return `${v("start")}–${v("end")}${v("label") ? ` ${v("label")}` : ""}`;
     default: return "";
   }
@@ -46,7 +50,7 @@ function toItems(rows: Row[]): ChatItem[] {
     }
     r.content.forEach((b, i) => {
       if (b.type === "text" && b.text?.trim()) items.push({ kind: "assistant", id: `a${r.id}-${i}`, text: b.text, at: r.created_at });
-      if (b.type === "tool_use" && b.name) {
+      if ((b.type === "tool_use" || b.type === "server_tool_use") && b.name) {
         const id = (b as { id?: string }).id || `${r.id}-${i}`;
         items.push({ kind: "tool", id: `t${id}`, label: toolLabel(b.name), detail: detail(b.name, b.input), ok: !failed.has(id) });
       }

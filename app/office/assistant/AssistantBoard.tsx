@@ -24,6 +24,7 @@ const STARTERS = [
   "Find two hours tomorrow for HUD bid review and block it.",
   "Move my CemeteryBuilder work to mornings from now on.",
   "Draft a follow-up email to a buyer I showed a house to this week.",
+  "Pick my most important open task and help me finish it.",
 ];
 
 export default function AssistantBoard() {
@@ -34,7 +35,7 @@ export default function AssistantBoard() {
       <header className={styles.pageHeader}>
         <span className="product-tag">Plan</span>
         <h1>Assistant</h1>
-        <p>Chat with your schedule assistant. It reads <code>background.md</code> and <code>memory.md</code> on every turn, keeps its memory up to date, and drafts emails, texts and invitations for your approval.</p>
+        <p>Chat with your schedule assistant. It reads <code>background.md</code> and <code>memory.md</code> on every turn, keeps its memory up to date, and drafts emails, texts and invitations for your approval. Press ✦ on any task to have it work on that task.</p>
       </header>
       <nav className={styles.tabs}>
         {(["chat", "background", "memory", "settings"] as Tab[]).map((t) => (
@@ -75,6 +76,15 @@ function Chat({ onActions, actionsVersion }: { onActions: () => void; actionsVer
     }
   }, []);
   useEffect(() => { void load(threadId); }, [load, threadId]);
+  // Arriving from a task's ✦ button: start a new chat with the request ready to send.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const task = q.get("task");
+    if (task && /^[0-9a-f-]{36}$/i.test(task)) {
+      setDraft(`Work on my task "${(q.get("title") || "").slice(0, 200)}" (task ${task}).`);
+      window.history.replaceState(null, "", "/office/assistant");
+    }
+  }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [items, pending]);
 
   async function send(text: string) {
