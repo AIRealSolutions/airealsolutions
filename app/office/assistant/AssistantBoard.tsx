@@ -63,7 +63,7 @@ function Chat({ onActions, actionsVersion }: { onActions: () => void; actionsVer
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [aiReady, setAiReady] = useState(true);
-  const endRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async (id: string) => {
     try {
@@ -85,7 +85,8 @@ function Chat({ onActions, actionsVersion }: { onActions: () => void; actionsVer
       window.history.replaceState(null, "", "/office/assistant");
     }
   }, []);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [items, pending]);
+  // Scroll only the chat box, never the page, so typing in a field does not jump the page.
+  useEffect(() => { const el = logRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [items, pending]);
 
   async function send(text: string) {
     const message = text.trim();
@@ -127,7 +128,7 @@ function Chat({ onActions, actionsVersion }: { onActions: () => void; actionsVer
         {!aiReady && <div className={styles.note}>AI is not set up on this server yet (ANTHROPIC_API_KEY).</div>}
         <ErrorBox message={error} />
 
-        <div className={styles.chatLog} aria-live="polite">
+        <div ref={logRef} className={styles.chatLog} aria-live="polite">
           {!items.length && !pending && (
             <div className={styles.chatEmpty}>
               <p className={styles.muted}>Ask about your schedule, have it plan or move things, or draft a message. Try:</p>
@@ -146,7 +147,6 @@ function Chat({ onActions, actionsVersion }: { onActions: () => void; actionsVer
           {pending && <div className={styles.chatUser}>{pending}</div>}
           {busy && <div className={styles.chatTool}>Working…</div>}
           {note && <div className={styles.note}>{note}</div>}
-          <div ref={endRef} />
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); void send(draft); }} className={styles.chatForm}>
