@@ -27,6 +27,19 @@ export default function FactoryProjects() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load Factory projects."); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const [deleting, setDeleting] = useState("");
+  async function remove(p: Project) {
+    const typed = window.prompt(`Delete "${p.name}" permanently?\n\nThis removes the project and everything in it (features, agent runs, previews, site specs, briefs). Linked Office businesses and deals are kept but unlinked; the credit ledger is kept for the audit trail. A GitHub repo or Vercel project it created is not deleted.\n\nType the project name to confirm:`);
+    if (typed === null) return;
+    if (typed.trim() !== p.name.trim()) { window.alert("The name did not match. Nothing was deleted."); return; }
+    setDeleting(p.id);
+    try {
+      const rows = await officeRest<Project[]>(`factory_projects?id=eq.${p.id}`, { method: "DELETE", headers: { Prefer: "return=representation" } });
+      if (!rows?.length) throw new Error("Only an owner or admin of this project's Factory can delete it.");
+      setProjects((list) => list.filter((x) => x.id !== p.id));
+    } catch (e) { window.alert(e instanceof Error ? e.message : "Could not delete the project."); }
+    finally { setDeleting(""); }
+  }
 
   return (
     <section className={`${styles.page} ${styles.pageWide}`}>
@@ -71,6 +84,7 @@ export default function FactoryProjects() {
                     <div className={styles.rowActions} style={{ justifyContent: "flex-start" }}>
                       <a className={styles.smallLink} href={`/factory/projects/${p.slug}`}>Open workspace →</a>
                       {biz && <a className={styles.smallLink} href={`/office/incubator/${biz.slug}`}>Incubator →</a>}
+                      <button type="button" className={styles.smallLink} style={{ background: "none", border: 0, padding: 0, cursor: "pointer", color: "#b42318" }} disabled={deleting === p.id} onClick={() => void remove(p)}>{deleting === p.id ? "Deleting…" : "Delete"}</button>
                       <small className={styles.muted}>Updated {prettyDate(p.updated_at.slice(0, 10))}</small>
                     </div>
                   </article>
