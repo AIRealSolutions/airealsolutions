@@ -7,6 +7,7 @@ import { api } from "../../../factory/connections/session";
 import { officeDelete, officeInsert, officePatch, officeRest, officeRpc, officeToday, prettyDate, prettyDateTime, type Business } from "../../lib/client";
 import { DOC_LABEL, DOC_SECTIONS, docKindsFor, type DocKind } from "../../../lib/office/venture-docs";
 import { Meter } from "../IncubatorBoard";
+import { removeFromLibrary } from "../../studio/types";
 import {
   CATEGORIES, ITEM_SELECT, readiness, SALE_MODELS, stagesFor, TRACK_LABEL, VENTURE_SELECT,
   type Chat, type Doc, type Gap, type Item, type Review, type Track, type Venture,
@@ -25,6 +26,7 @@ export default function VenturePage({ slug }: { slug: string }) {
   const [tab, setTab] = useState<Tab>("production");
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -106,8 +108,12 @@ export default function VenturePage({ slug }: { slug: string }) {
               {stagesFor(biz.relationship).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </label>
+          {biz.relationship !== "parent" && (
+            <button type="button" className="button" style={{ color: "#b42318", borderColor: "#b42318" }} onClick={() => setConfirmDelete((v) => !v)}>Delete business</button>
+          )}
         </div>
       </header>
+      {confirmDelete && <DeleteBusiness biz={biz} onCancel={() => setConfirmDelete(false)} />}
       <ErrorBox message={error} />
       {msg && <div className={styles.note} role="status">{msg}</div>}
       <div className={styles.tabs} role="tablist">
@@ -659,6 +665,50 @@ function RepoSync({ biz, onChanged, onMsg, onError }: { biz: Business; onChanged
           ) : <p className={styles.muted}>No open items are proven done by the code yet.</p>}
         </div>
       )}
+    </article>
+  );
+}
+
+/** Remove the business and everything about it. Money records stay in the books, untagged. Owner only. */
+function DeleteBusiness({ biz, onCancel }: { biz: Business; onCancel: () => void }) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const matches = typed.trim().toLowerCase() === biz.name.trim().toLowerCase();
+  async function run() {
+    setBusy(true); setErr("");
+    try {
+      const r = await officeRpc<{ name: string; removed: Record<string, number>; storage_paths: string[] }>("office_delete_business", { p_business: biz.id, p_confirm_name: typed });
+      const failed: string[] = [];
+      for (const path of r.storage_paths || []) { try { await removeFromLibrary(path); } catch { failed.push(path); } }
+      const parts = Object.entries(r.removed).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k.replace("_", " ")}`);
+      window.alert(`Deleted ${r.name}${parts.length ? ` (${parts.join(", ")}, plus its plans, checklists, goals and CRM)` : ""}.${failed.length ? ` ${failed.length} Library file(s) could not be removed from storage.` : ""}`);
+      window.location.href = "/office/incubator";
+    } catch (e) {
+      const m = e instanceof Error ? e.message : "Could not delete.";
+      setErr(/office_delete_business/.test(m) ? "Run docs/office-delete-business.sql in Supabase first." : m);
+      setBusy(false);
+    }
+  }
+  return (
+    <article className={styles.card} style={{ borderColor: "#b42318", margin: "12px 0" }}>
+      <h2 style={{ color: "#b42318" }}>Delete {biz.name}?</h2>
+      <p>This permanently removes <strong>everything about {biz.name}</strong> in the Office and can&apos;t be undone:</p>
+      <ul>
+        <li>Incubator: stage, plans and their reviews, readiness checklists, advisor chats, repo syncs</li>
+        <li>Goals, tasks, reminders, notes, time blocks and news feeds</li>
+        <li>CRM: pipelines, deals and activities, and contacts that belong to no other business</li>
+        <li>Content Studio: brand kit, content, publications, connected social accounts and Library files</li>
+      </ul>
+      <p className={styles.muted}>Kept: invoices, payments, bills, expenses and bank transactions stay in your books (no longer tagged to this business); the Agents Desk cost log; a linked Factory project (delete it from My Factory); its GitHub repo and website.</p>
+      <label className={styles.field}>Type <strong>{biz.name}</strong> to confirm
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+      </label>
+      {err && <ErrorBox message={err} />}
+      <div className={styles.rowEnd}>
+        <button type="button" className="button" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button type="button" className="button button-primary" style={{ background: "#b42318", borderColor: "#b42318" }} disabled={!matches || busy} onClick={() => void run()}>{busy ? "Deleting…" : "Delete everything"}</button>
+      </div>
     </article>
   );
 }
