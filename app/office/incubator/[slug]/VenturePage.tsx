@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "../../office.module.css";
 import { ErrorBox } from "../../components";
 import { api } from "../../../factory/connections/session";
-import { officeInsert, officePatch, officeRest, officeRpc, officeToday, prettyDate, prettyDateTime, type Business } from "../../lib/client";
+import { officeDelete, officeInsert, officePatch, officeRest, officeRpc, officeToday, prettyDate, prettyDateTime, type Business } from "../../lib/client";
 import { DOC_LABEL, DOC_SECTIONS, docKindsFor, type DocKind } from "../../../lib/office/venture-docs";
 import { Meter } from "../IncubatorBoard";
 import {
@@ -144,6 +144,17 @@ function Readiness({ track, biz, items, docs, ensureGoal, addItems, onChanged, o
   async function setStatus(i: Item, status: Item["status"]) {
     try { await officePatch("office_readiness_items", `id=eq.${i.id}`, { status }); await onChanged(); } catch (e) { onError(e instanceof Error ? e.message : "Could not update."); }
   }
+  async function remove(i: Item) {
+    const t = tasks.find((x) => x.id === i.task_id);
+    const openTask = t && t.status === "todo";
+    if (!window.confirm(`Delete “${i.title}” from the checklist?${openTask ? " Its open task will be dropped too." : ""}`)) return;
+    try {
+      if (openTask) await officePatch("office_tasks", `id=eq.${t.id}&status=eq.todo`, { status: "dropped" });
+      await officeDelete("office_readiness_items", i.id);
+      onMsg(`Deleted “${i.title}”.${i.template_key ? " Standard items can be brought back with “Restore any deleted standard items”." : ""}`);
+      await onChanged();
+    } catch (e) { onError(e instanceof Error ? e.message : "Could not delete."); }
+  }
   async function createTasks() {
     if (!open.length) return;
     setBusy(true);
@@ -207,6 +218,7 @@ function Readiness({ track, biz, items, docs, ensureGoal, addItems, onChanged, o
                       <select value={i.status} onChange={(e) => void setStatus(i, e.target.value as Item["status"])} aria-label={`${i.title} status`} className={styles[`rs_${i.status}`]}>
                         <option value="todo">To do</option><option value="doing">In progress</option><option value="done">Done</option><option value="na">N/A</option>
                       </select>
+                      <button type="button" className={styles.linkButton} onClick={() => void remove(i)} aria-label={`Delete ${i.title}`} title="Delete">✕</button>
                     </li>
                   );
                 })}
