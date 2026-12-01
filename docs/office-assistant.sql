@@ -27,7 +27,7 @@ create table if not exists public.office_assistant_doc_versions (
 create index if not exists office_assistant_doc_versions_idx on public.office_assistant_doc_versions(slug, created_at desc);
 
 /** Keep the previous body every time a document changes. */
-create or replace function public.office_assistant_doc_history() returns trigger language plpgsql as $$
+create or replace function public.office_assistant_doc_history() returns trigger language plpgsql set search_path = public as $$
 begin
   if old.body is distinct from new.body then
     insert into public.office_assistant_doc_versions (slug, body, updated_by) values (old.slug, old.body, old.updated_by);
