@@ -116,7 +116,7 @@ export function workday() {
 export async function loadPlanContext(rest: Rest, date: string, events: PlanEvent[], calendarNote: string | null): Promise<PlanContext> {
   const yesterday = addDays(date, -1);
   const until = `${addDays(date, 1)}T00:00:00${tzOffset(date)}`;
-  const [businesses, goals, tasks, reminders, prev, blockRows, newsRows] = await Promise.all([
+  const [businesses, goals, tasks, reminders, prev, blockRows, newsRows, hours] = await Promise.all([
     rest<PlanBusiness[]>("office_businesses?select=id,slug,name,relationship,status,weekly_focus&order=sort_order.asc"),
     rest<PlanGoal[]>("office_goals?status=eq.open&level=in.(week,month,quarter,day)&select=id,business_id,level,title,target_value,current_value,unit,due_on&order=due_on.asc.nullslast&limit=60"),
     rest<PlanTask[]>("office_tasks?status=eq.todo&select=id,business_id,goal_id,title,due_on,estimate_min,priority&order=priority.asc,due_on.asc.nullslast&limit=80"),
@@ -131,13 +131,15 @@ export async function loadPlanContext(rest: Rest, date: string, events: PlanEven
     rest<{ title: string; business_id: string | null; summary: string | null }[]>(
       `office_feed_items?status=eq.new&kind=eq.news&score=gte.70&created_at=gte.${encodeURIComponent(new Date(Date.now() - 2 * 86_400_000).toISOString())}&select=title,business_id,summary&order=score.desc&limit=5`,
     ).catch(() => []),
+    // Workday hours set on the Assistant page (docs/office-assistant.sql) win over the environment defaults.
+    rest<{ workday_start: string; workday_end: string }[]>("office_assistant_settings?select=workday_start,workday_end&limit=1").catch(() => []),
   ]);
   const openIds = new Set(tasks.map((t) => t.id));
   const p = prev[0];
   return {
     date,
     weekday: weekdayName(date),
-    workday: workday(),
+    workday: hours[0] ? { start: hours[0].workday_start.slice(0, 5), end: hours[0].workday_end.slice(0, 5) } : workday(),
     businesses,
     goals,
     tasks,
