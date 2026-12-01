@@ -432,7 +432,7 @@ function Advisor({ biz, ensureGoal, addItems, onError }: { biz: Business; ensure
     catch (e) { onError(e instanceof Error ? e.message : "Could not load the conversation."); }
   }, [biz.id, onError]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [chat.length, busy]);
+  useEffect(() => { const el = end.current; if (el) el.scrollTop = el.scrollHeight; }, [chat.length, busy]);
 
   async function ask(question: string) {
     const text = question.trim();
@@ -465,7 +465,7 @@ function Advisor({ biz, ensureGoal, addItems, onError }: { biz: Business; ensure
       <div className={styles.cardHead}>
         <div><h2>Advisor</h2><small className={styles.muted}>Knows {biz.name}&apos;s plans, checklists, goals, tasks, notes, deals and numbers. Ask anything; it suggests next steps you can add with one click.</small></div>
       </div>
-      <div className={styles.chatLog}>
+      <div ref={end} className={styles.chatLog}>
         {chat.length === 0 && !busy && (
           <div className={styles.starters}>
             {STARTERS.map((s) => <button key={s} type="button" onClick={() => void ask(s)}>{s}</button>)}
@@ -489,7 +489,6 @@ function Advisor({ biz, ensureGoal, addItems, onError }: { biz: Business; ensure
           </div>
         ))}
         {busy && <div className={styles.msgAdvisor}><p className={styles.muted}>Thinking…</p></div>}
-        <div ref={end} />
       </div>
       <form className={styles.chatInput} onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
         <label className={styles.field} style={{ flex: 1 }}>
