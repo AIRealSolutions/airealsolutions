@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
+import { INDUSTRIES, startPath } from "./lib/onboarding/industries";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ["", "/services", "/products", "/about", "/contact", "/build", "/recycling", "/onboarding", "/onboarding/real-estate", "/onboarding/financial-advising", "/onboarding/health-care", "/onboarding/home-repair", "/onboarding/construction", "/factory", "/golf", "/golf/leaderboard"];
+  const routes = ["", "/start", ...INDUSTRIES.map((d) => startPath(d.code)), "/services", "/products", "/about", "/contact", "/build", "/recycling", "/onboarding", "/factory", "/golf", "/golf/leaderboard"];
 
   return routes.map((route, index) => ({
     url: `https://airealsolutions.com${route}`,
     lastModified: new Date(),
     changeFrequency: "weekly" as const,
-    priority: index === 0 ? 1 : route === "/build" ? 0.95 : route === "/factory" ? 0.9 : 0.8,
+    priority: index === 0 ? 1 : route.startsWith("/start") || route === "/build" ? 0.95 : route === "/factory" ? 0.9 : 0.8,
   }));
 }

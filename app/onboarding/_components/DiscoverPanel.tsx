@@ -11,6 +11,7 @@ type Props = {
   set: <K extends keyof Answers>(key: K, value: Answers[K]) => void;
   onKnowledge: (k: KnowledgeBase) => Change[];
   onSwitch: (industry: string) => void;
+  personal?: boolean;
   getAuth: GetAuth;
   onAuthLost: () => void;
 };
@@ -18,7 +19,7 @@ type Props = {
 const lines = (s: string) => s.split(/[\s,]+/).map((x) => x.trim()).filter((x) => x.length > 3);
 
 /** Step 1: point the Discovery agent at what the business already has, then review what it found. */
-export default function DiscoverPanel({ a, set, onKnowledge, onSwitch, getAuth, onAuthLost }: Props) {
+export default function DiscoverPanel({ a, set, onKnowledge, onSwitch, personal, getAuth, onAuthLost }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [changes, setChanges] = useState<Change[] | null>(null);
@@ -47,13 +48,22 @@ export default function DiscoverPanel({ a, set, onKnowledge, onSwitch, getAuth, 
 
   return (
     <div className="discover">
-      <h3>Start with what you already have</h3>
-      <p className="note" style={{ margin: 0 }}>
-        Your website, social pages and other accounts (Google Business, Zillow, Yelp, Houzz, a booking page…) already hold your services, FAQs, reviews,
-        hours and policies. Our Discovery agent reads them and turns them into your knowledge base, so you don&apos;t retype it — and so your AI agents
-        answer customers the way you do.
-      </p>
+      <h3>Start with what you already have{personal ? " (optional)" : ""}</h3>
+      {personal ? (
+        <p className="note" style={{ margin: 0 }}>
+          Paste anything that helps your agent understand your situation — your routine, a medication list, the sites you read, the kinds of email you get.
+          It stays private to your account.
+        </p>
+      ) : (
+        <p className="note" style={{ margin: 0 }}>
+          Your website, social pages and other accounts (Google Business, Zillow, Yelp, Houzz, a booking page…) already hold your services, FAQs, reviews,
+          hours and policies. Our Discovery agent reads them and turns them into your knowledge base, so you don&apos;t retype it — and so your AI agents
+          answer customers the way you do.
+        </p>
+      )}
       <div className="fields">
+        {!personal && (
+        <>
         <label className="field wide">
           Website
           <input type="url" inputMode="url" placeholder="https://yourbusiness.com" value={a.website} onChange={(e) => set("website", e.target.value)} />
@@ -68,8 +78,10 @@ export default function DiscoverPanel({ a, set, onKnowledge, onSwitch, getAuth, 
           <small>Google Business, Zillow/Realtor.com, Yelp, Houzz, Angi, Healthgrades, booking pages…</small>
           <textarea rows={3} placeholder="https://www.google.com/maps/…" value={a.otherLinks} onChange={(e) => set("otherLinks", e.target.value)} />
         </label>
+        </>
+        )}
         <label className="field wide">
-          Paste anything else
+          {personal ? "Paste anything" : "Paste anything else"}
           <small>Your FAQs, a bio, a brochure, policies, a price list — whatever explains your business.</small>
           <textarea rows={4} value={a.pastedKnowledge} onChange={(e) => set("pastedKnowledge", e.target.value)} />
         </label>

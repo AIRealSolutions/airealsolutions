@@ -6,14 +6,14 @@ import {
   type AgentUpdate, type Answers,
 } from "../../lib/onboarding/answers";
 import { buildBrief } from "../../lib/onboarding/brief";
-import { BASIC_ADDONS, type Option, type Question } from "../../lib/onboarding/catalog-data";
+import { BASIC_ADDONS, FACTORY_MANAGER, PERSONAL_ADDONS, type Option, type Question } from "../../lib/onboarding/catalog-data";
 import { credits, estimate, isUpsell, loadCatalog, localCatalog, usd, type Catalog, type CatalogPackage } from "../../lib/onboarding/catalog";
 import { getIndustry, INDUSTRIES, isIndustry, type Path, PATHS } from "../../lib/onboarding/industries";
 import { knowledgeCount, type KnowledgeBase } from "../../lib/onboarding/knowledge";
 import { buildOnboardingSiteSpec } from "../../lib/onboarding/onboarding-site-spec";
 import { opportunities, recommendedAddons, summaryLine } from "../../lib/onboarding/recommend";
 import {
-  GOALS, labelOf, MODEL_PREFERENCES, NOTICE_HOURS, PORTAL_CHANNELS, RESCHEDULE_RULES, SYSTEMS, TIMELINES, TONES,
+  goalsFor, labelOf, MODEL_PREFERENCES, NOTICE_HOURS, PORTAL_CHANNELS, RESCHEDULE_RULES, systemsFor, TIMELINES, TONES,
 } from "../../lib/onboarding/systems";
 import { explain, loadSession, rpc, saveSession, type Session } from "../../lib/recycling/factory-client";
 import SignIn from "../../recycling/_components/SignIn";
@@ -23,7 +23,7 @@ import PortalPreview from "./PortalPreview";
 import Register, { type Registration } from "./Register";
 
 const DRAFT_KEY = "airealsolutions.onboarding.draft.v1";
-const BASIC_CODES = BASIC_ADDONS.map((p) => p.code);
+const BASIC_CODES = [...BASIC_ADDONS, ...PERSONAL_ADDONS].map((p) => p.code);
 type Setter = <K extends keyof Answers>(key: K, value: Answers[K]) => void;
 
 const FIELD_LABELS: Record<string, string> = {
@@ -253,6 +253,12 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
   const recommended = useMemo(() => recommendedAddons(opps, catalog.packages.filter(isUpsell).map((p) => p.code)), [opps, catalog]);
   const problems = stepProblems(step, a);
   const agentFirst = a.path === "agent";
+  const personal = def.track === "personal";
+  // Cicero (the Factory manager) greets agent-first visitors until they pick a field; then the specialist takes over.
+  const agent = agentFirst && a.industry === "general" ? FACTORY_MANAGER : def.agent;
+  const stepName = (i: number) => (personal && i === 1 ? "About you" : personal && i === 2 ? "Your needs" : personal && i === 3 ? "Tools" : STEPS[i]);
+  const systems = systemsFor(def);
+  const bookingUnder = systems.find((x) => x.code === "scheduling" || x.code === "calendar")?.code ?? null;
 
   function go(to: number) {
     if (to > step && problems.length) {
@@ -349,6 +355,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
         <Register
           key={session?.user.id ?? "anon"}
           def={def}
+          agent={agent}
           path={a.path}
           session={session}
           initial={{ contactName: a.contactName, businessName: a.businessName, phone: a.phone }}
@@ -359,11 +366,21 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
           <div className="panel">
             <strong>What you&apos;ll build</strong>
             <ul className="note" style={{ paddingLeft: "1.1rem", margin: ".5rem 0 0" }}>
-              <li>A knowledge base from your website, social media and accounts</li>
-              <li>Scheduling, CRM, marketing, social media and accounting, designed for {a.industry === "general" ? "your business" : def.short.toLowerCase()}</li>
-              <li>A customer portal for requests, messages and schedule changes</li>
-              <li>An onboarding agent to help with every question</li>
-              <li>A free preview of your site and portal</li>
+              {personal ? (
+                <>
+                  {(def.basePackages ?? []).map((p) => <li key={p.code}>{p.name}: {p.summary.charAt(0).toLowerCase() + p.summary.slice(1)}</li>)}
+                  <li>{agent.name} to help with every question</li>
+                  <li>A free preview before anything is billed</li>
+                </>
+              ) : (
+                <>
+                  <li>A knowledge base from your website, social media and accounts</li>
+                  <li>Scheduling, CRM, marketing, social media and accounting, designed for {a.industry === "general" ? "your business" : def.short.toLowerCase()}</li>
+                  <li>A customer portal for requests, messages and schedule changes</li>
+                  <li>{agent.name} to help with every question</li>
+                  <li>A free preview of your site and portal</li>
+                </>
+              )}
             </ul>
             <p className="free-badge">{catalog.plan ? `${catalog.plan.name} from ${usd(catalog.plan.monthly_price_cents / 100)}/month after launch. ` : ""}Onboarding and your preview are free.</p>
           </div>
@@ -376,7 +393,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
     <div className={`wizard themed${agentFirst ? " agent-first" : ""}`} style={theme}>
       <div>
         <div className="wiz-head">
-          <span className="industry-pill">{def.icon} {a.path === "special" ? "Build something special" : `${def.name} onboarding`}</span>
+          <span className="industry-pill">{def.icon} {a.path === "special" ? "Build something special" : `${def.name}`} · with {agent.name}</span>
           <label className="note">
             Industry{" "}
             <select value={a.industry} onChange={(e) => changeIndustry(e.target.value)} aria-label="Industry">
@@ -388,7 +405,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
         <nav className="progress" aria-label="Steps">
           {STEPS.map((s, i) => (
             <button key={s} type="button" className={i === step ? "now" : i <= maxStep ? "done" : ""} disabled={i > maxStep} onClick={() => go(i)} aria-current={i === step ? "step" : undefined}>
-              {i + 1}. {s}
+              {i + 1}. {stepName(i)}
             </button>
           ))}
         </nav>
@@ -396,37 +413,47 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
         <section className="panel">
           {step === 0 && (
             <>
-              <h2>{agentFirst ? "Let's get to know your business" : a.path === "special" ? "Let's build something special" : a.industry === "general" ? "Welcome — let's set up your business system" : `Welcome — let's set up your ${def.short.toLowerCase()} system`}</h2>
+              <h2>{agentFirst ? `Hi, I'm ${agent.name}. Let's get to know ${personal ? "what you need" : "your business"}` : a.path === "special" ? "Let's build something special" : personal ? `Welcome — ${def.agent.name} will set up your ${def.name.toLowerCase()}` : a.industry === "general" ? "Welcome — let's set up your business system" : `Welcome — ${def.agent.name} will set up your ${def.short.toLowerCase()} system`}</h2>
               <p className="sub">
                 {agentFirst
                   ? "Chat with the onboarding agent, or point it at your website and accounts below. Everything it learns fills in the next steps."
-                  : "We start from what you already have. Then we ask the questions that matter for your business and design your scheduling, CRM, marketing, social media, accounting and customer portal together."}
+                  : personal
+                    ? `${def.agent.bio} Start with anything that helps — or skip ahead and answer a few questions.`
+                    : "We start from what you already have. Then we ask the questions that matter for your business and design your scheduling, CRM, marketing, social media, accounting and customer portal together."}
               </p>
-              <DiscoverPanel a={a} set={set} onKnowledge={onKnowledge} onSwitch={changeIndustry} getAuth={getAuth} onAuthLost={() => setBuild(null)} />
+              <DiscoverPanel personal={personal} a={a} set={set} onKnowledge={onKnowledge} onSwitch={changeIndustry} getAuth={getAuth} onAuthLost={() => setBuild(null)} />
             </>
           )}
 
           {step === 1 && (
             <>
-              <h2>Your business</h2>
-              <p className="sub">The basics we build around. Anything found in your accounts is already filled in — check it.</p>
+              <h2>{personal ? "About you" : "Your business"}</h2>
+              <p className="sub">{personal ? "Just the basics, so your tools reach the right people." : "The basics we build around. Anything found in your accounts is already filled in — check it."}</p>
               <div className="fields">
-                <Field label="Business name"><input value={a.businessName} onChange={(e) => set("businessName", e.target.value)} autoComplete="organization" /></Field>
+                {personal ? (
+                  <Field label="Name for this" hint="Shown on your portal"><input value={a.businessName} placeholder="The Spencer family" onChange={(e) => set("businessName", e.target.value)} /></Field>
+                ) : (
+                  <Field label="Business name"><input value={a.businessName} onChange={(e) => set("businessName", e.target.value)} autoComplete="organization" /></Field>
+                )}
                 <Field label="Your name"><input value={a.contactName} onChange={(e) => set("contactName", e.target.value)} autoComplete="name" /></Field>
-                <Field label="Business email"><input type="email" value={a.contactEmail} onChange={(e) => set("contactEmail", e.target.value)} autoComplete="email" /></Field>
+                <Field label={personal ? "Email" : "Business email"}><input type="email" value={a.contactEmail} onChange={(e) => set("contactEmail", e.target.value)} autoComplete="email" /></Field>
                 <Field label="Phone"><input type="tel" value={a.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" /></Field>
                 <Field label="City"><input value={a.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" /></Field>
                 <Field label="State"><input value={a.state} maxLength={2} onChange={(e) => set("state", e.target.value.toUpperCase())} autoComplete="address-level1" /></Field>
-                <Field label="Service area" hint="Counties, towns or a radius" wide><input value={a.serviceArea} onChange={(e) => set("serviceArea", e.target.value)} /></Field>
-                <Field label="Hours"><input value={a.hours} placeholder="Mon–Fri 9–5" onChange={(e) => set("hours", e.target.value)} /></Field>
-                <Field label="Team size"><input value={a.teamSize} placeholder="Just me, 3 people…" onChange={(e) => set("teamSize", e.target.value)} /></Field>
+                {!personal && (
+                  <>
+                    <Field label="Service area" hint="Counties, towns or a radius" wide><input value={a.serviceArea} onChange={(e) => set("serviceArea", e.target.value)} /></Field>
+                    <Field label="Hours"><input value={a.hours} placeholder="Mon–Fri 9–5" onChange={(e) => set("hours", e.target.value)} /></Field>
+                    <Field label="Team size"><input value={a.teamSize} placeholder="Just me, 3 people…" onChange={(e) => set("teamSize", e.target.value)} /></Field>
+                  </>
+                )}
               </div>
             </>
           )}
 
           {step === 2 && (
             <>
-              <h2>{a.path === "special" ? "What do you want to build?" : `${def.name}: what matters in your business`}</h2>
+              <h2>{a.path === "special" ? "What do you want to build?" : personal ? `Tell ${def.agent.name} what you need` : `${def.name}: what matters in your business`}</h2>
               <p className="sub">{def.who}</p>
               {(a.path === "special" || a.industry === "general") && (
                 <div className="fields">
@@ -439,11 +466,11 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
                 <IndustryQuestion key={q.key} q={q} value={a.industryAnswers[q.key]} onChange={(v) => setIndustryAnswer(q.key, v)} />
               ))}
               <div className="compliance">
-                <strong>We build it around</strong>
+                <strong>{agent.name} builds it around</strong>
                 <ul>{def.focus.map((f) => <li key={f}>{f}</li>)}</ul>
                 {def.compliance.length > 0 && (
                   <>
-                    <strong style={{ display: "block", marginTop: ".5rem" }}>Rules your system and AI agents follow</strong>
+                    <strong style={{ display: "block", marginTop: ".5rem" }}>Promises {def.agent.name} and every AI agent keep</strong>
                     <ul>{def.compliance.map((f) => <li key={f}>{f}</li>)}</ul>
                   </>
                 )}
@@ -453,16 +480,16 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
 
           {step === 3 && (
             <>
-              <h2>Your systems today — and what to improve</h2>
-              <p className="sub">Every system covers scheduling, CRM, marketing, social media and accounting. Tell us where you are and we&apos;ll design the upgrade.</p>
-              {SYSTEMS.map((s) => (
+              <h2>{personal ? "Your tools today — and what to improve" : "Your systems today — and what to improve"}</h2>
+              <p className="sub">{personal ? `Tell ${def.agent.name} what you use now; your new tools work with it instead of making you start over.` : "Every system covers scheduling, CRM, marketing, social media and accounting. Tell us where you are and we'll design the upgrade."}</p>
+              {systems.map((s) => (
                 <div className="system" key={s.code}>
                   <h3><span aria-hidden>{s.icon}</span> {s.name}</h3>
                   <p className="note" style={{ margin: "0 0 .4rem" }}>{s.question}</p>
                   <Chips options={s.tools} single value={a.systems[s.code].tool ? [a.systems[s.code].tool] : []} onChange={(v) => set("systems", { ...a.systems, [s.code]: { ...a.systems[s.code], tool: v[0] ?? "" } })} />
                   <span className="group-label" style={{ marginTop: ".7rem", fontSize: ".9rem" }}>Improve</span>
                   <Chips options={s.improve} value={a.systems[s.code].improve} onChange={(v) => set("systems", { ...a.systems, [s.code]: { ...a.systems[s.code], improve: v } })} />
-                  {s.code === "scheduling" && (
+                  {s.code === bookingUnder && (
                     <>
                       <span className="group-label" style={{ marginTop: ".7rem", fontSize: ".9rem" }}>{def.scheduling.label}</span>
                       <Chips options={def.scheduling.types} value={a.bookingTypes} onChange={(v) => set("bookingTypes", v)} />
@@ -470,21 +497,29 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
                   )}
                 </div>
               ))}
+              {!bookingUnder && (
+                <>
+                  <span className="group-label">{def.scheduling.label}</span>
+                  <Chips options={def.scheduling.types} value={a.bookingTypes} onChange={(v) => set("bookingTypes", v)} />
+                </>
+              )}
               <span className="group-label">Your top goals</span>
-              <Chips options={GOALS} value={a.goals} onChange={(v) => set("goals", v)} />
+              <Chips options={goalsFor(def)} value={a.goals} onChange={(v) => set("goals", v)} />
               <span className="group-label">Timeline</span>
               <Chips options={TIMELINES} single value={[a.timeline]} onChange={(v) => set("timeline", v[0] ?? "")} />
               <div className="fields">
-                <Field label="Anything else about how you work?" wide><textarea value={a.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
+                <Field label={personal ? "Anything else we should know?" : "Anything else about how you work?"} wide><textarea value={a.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
               </div>
             </>
           )}
 
           {step === 4 && (
             <>
-              <h2>Your customer portal</h2>
+              <h2>{personal ? "Your portal" : "Your customer portal"}</h2>
               <p className="sub">
-                Every system includes a {def.portal.clientNoun} portal: they send requests, message your team and change their {def.portal.scheduleNoun}s — without phone tag. Try it below.
+                {personal
+                  ? <>Your private portal: you and anyone you invite send requests, get updates and change {def.portal.scheduleNoun}s. Try it below.</>
+                  : <>Every system includes a {def.portal.clientNoun} portal: they send requests, message your team and change their {def.portal.scheduleNoun}s — without phone tag. Try it below.</>}
               </p>
               <span className="group-label">What can {def.portal.clientNoun}s request?</span>
               <Chips options={def.portal.requestTypes} value={a.portalRequests} onChange={(v) => set("portalRequests", v)} />
@@ -524,7 +559,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
                   ))}
                 </div>
               )}
-              <h3>Included in every {a.industry === "general" ? "" : `${def.short.toLowerCase()} `}system</h3>
+              <h3>{personal ? `Included with ${def.name}` : <>Included in every {a.industry === "general" ? "" : `${def.short.toLowerCase()} `}system</>}</h3>
               {pk.base.map((p) => <Pkg key={p.code} p={p} on included />)}
               <h3 style={{ marginTop: "1.2rem" }}>{def.name} add-ons</h3>
               {pk.industry.map((p) => <Pkg key={p.code} p={p} on={a.addons.includes(p.code)} recommended={recommended.includes(p.code)} onToggle={() => toggleAddon(p.code)} />)}
@@ -613,7 +648,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
             {step > 0 ? <button className="btn btn-ghost" type="button" onClick={() => go(step - 1)}>← Back</button> : <span />}
             {step < STEPS.length - 1 && (
               <button className="btn" type="button" onClick={() => go(step + 1)}>
-                {step === 0 && !a.knowledge ? "Skip — I'll answer myself →" : `Next: ${STEPS[step + 1]} →`}
+                {step === 0 && !a.knowledge ? "Skip — I'll answer myself →" : `Next: ${stepName(step + 1)} →`}
               </button>
             )}
           </div>
@@ -621,7 +656,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
       </div>
 
       <aside className="sidebar">
-        <AgentChat answers={a} step={step} def={def} main={agentFirst} onUpdates={onAgentUpdates} getAuth={getAuth} onAuthLost={() => setBuild(null)} />
+        <AgentChat answers={a} step={step} def={def} agent={agent} main={agentFirst} onUpdates={onAgentUpdates} getAuth={getAuth} onAuthLost={() => setBuild(null)} />
         <div className="panel">
           <strong>Your estimate</strong>
           <div className="sum-row"><span>{catalog.plan?.name ?? "Plan"}</span><span>{usd(est.plan_monthly_usd)}/mo</span></div>

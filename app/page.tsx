@@ -1,29 +1,30 @@
-const services = [
-  {
-    title: "Business Automation",
-    text: "Turn repetitive office work into reliable workflows that save time, reduce handoffs, and help teams focus on higher-value work.",
-  },
-  {
-    title: "Application Development",
-    text: "Build focused web applications, dashboards, databases, and AI-assisted tools around real operational problems.",
-  },
-  {
-    title: "Government & Civic Technology",
-    text: "Develop practical tools for municipalities, boards, public information, records, constituent service, and community-facing workflows.",
-  },
-  {
-    title: "Marketing & Public Relations",
-    text: "Create clearer messaging, stronger digital campaigns, content systems, websites, and communication workflows supported by AI.",
-  },
-  {
-    title: "Government Relations & Procurement",
-    text: "Support organizations that need to understand public-sector processes, communicate effectively, and pursue opportunities responsibly.",
-  },
-  {
-    title: "AI Workflow Consulting",
-    text: "Identify where AI actually fits, choose useful tools, set guardrails, and build repeatable systems instead of adding technology for its own sake.",
-  },
-];
+import "./home.css";
+import { FACTORY_MANAGER } from "./lib/onboarding/catalog-data";
+import { usd } from "./lib/onboarding/catalog";
+import { getIndustry, PERSONAL, SPECIALIZED, startPath, type IndustryDef } from "./lib/onboarding/industries";
+
+const C = FACTORY_MANAGER;
+const BUSINESS = [...SPECIALIZED, getIndustry("general")];
+
+/** A card that opens a specialty's shareable start page. */
+function AgentCard({ d }: { d: IndustryDef }) {
+  return (
+    <a className="hm-agent" href={startPath(d.code)} style={{ "--c": d.color } as React.CSSProperties}>
+      <div className="hm-agent-top">
+        <span className="hm-avatar" aria-hidden>{d.agent.name[0]}</span>
+        <div>
+          <strong>{d.agent.name}</strong>
+          <small>{d.agent.title}</small>
+        </div>
+        <span className="hm-icon" aria-hidden>{d.icon}</span>
+      </div>
+      <h3>{d.name}</h3>
+      <p>{d.tagline}</p>
+      <span className="hm-price">From {usd(d.plan.monthly_price_cents / 100)}/mo</span>
+      <span className="hm-go">Start with {d.agent.name} →</span>
+    </a>
+  );
+}
 
 const products = [
   {
@@ -67,7 +68,8 @@ export default function Home() {
           <span>Real Solutions</span>
         </a>
         <nav aria-label="Primary navigation">
-          <a href="/services">Services</a>
+          <a href="/start">Agents</a>
+          <a href="#personal-agents">Personal</a>
           <a href="/products">Products</a>
           <a href="/about">About</a>
           <a className="nav-cta" href="/login">Login</a>
@@ -77,61 +79,88 @@ export default function Home() {
 
       <section className="hero" id="top">
         <div className="hero-copy">
-          <p className="eyebrow">AI-assisted software factory</p>
-          <h1>From business problem to <span>working software.</span></h1>
+          <p className="eyebrow">AI agents for your business and your life</p>
+          <h1>Meet your <span>AI agent team.</span></h1>
           <p className="hero-text">
-            AI Real Solutions combines discovery, AI-assisted development, automation, databases, and deployment into a repeatable process for building useful software faster.
+            Specialist agents who know your industry, and personal agents who take care of privacy, scheduling, family care, news and email.
+            {" "}{C.name}, our Factory manager, puts the right team on every build — and you see a free preview before you pay.
           </p>
           <div className="hero-actions">
-            <a className="button button-primary" href="/build">Build Your Project Brief</a>
-            <a className="button button-secondary" href="/products">See What We’re Building</a>
+            <a className="button button-primary" href="/onboarding/start?path=agent">Talk to {C.name}</a>
+            <a className="button button-secondary" href="#industry-agents">Find your specialist</a>
           </div>
           <div className="hero-proof">
-            <div><strong>Discover</strong><span>Define the real problem first</span></div>
-            <div><strong>Prototype</strong><span>Build the smallest useful version</span></div>
-            <div><strong>Scale</strong><span>Grow only after the workflow proves itself</span></div>
+            <div><strong>{BUSINESS.length} industry agents</strong><span>Real estate to construction</span></div>
+            <div><strong>{PERSONAL.length} personal agents</strong><span>For you and your family</span></div>
+            <div><strong>Free preview</strong><span>Approve before anything is billed</span></div>
           </div>
         </div>
-        <div className="hero-panel" aria-label="AI Real Solutions software factory process">
-          <p className="panel-kicker">The software factory</p>
-          <div className="flow-step"><span>01</span><div><strong>Guided intake</strong><p>Ask the questions needed to understand users, workflow, data, constraints, and outcomes.</p></div></div>
-          <div className="flow-step"><span>02</span><div><strong>Build brief</strong><p>Turn answers into structured requirements that people and AI coding systems can work from.</p></div></div>
-          <div className="flow-step"><span>03</span><div><strong>Prototype & test</strong><p>Build a focused version, put it in front of real users, and learn quickly.</p></div></div>
-          <div className="flow-step"><span>04</span><div><strong>Production system</strong><p>Harden the data, permissions, integrations, deployment, and ongoing operating model.</p></div></div>
+        <div className="hero-panel hm-cicero" aria-label={`${C.name}, ${C.title}`}>
+          <p className="panel-kicker">Your Factory manager</p>
+          <div className="hm-cicero-head">
+            <span className="hm-avatar hm-avatar-lg" aria-hidden>{C.name[0]}</span>
+            <div><strong>{C.name}</strong><small>{C.title}</small></div>
+          </div>
+          <p>{C.bio}</p>
+          <ul>{C.skills.map((s) => <li key={s}>{s}</li>)}</ul>
+          <a className="button button-light" href="/start">Meet all the agents</a>
+        </div>
+      </section>
+
+      <section className="section" id="industry-agents">
+        <div className="section-heading split-heading">
+          <div>
+            <p className="eyebrow">Industry agent onboarding</p>
+            <h2>A specialist who speaks your industry.</h2>
+          </div>
+          <p>Each specialist has its own start page you can share with your association, brokerage or trade group. They learn your business from your website and accounts, then build your scheduling, CRM, marketing, social media, accounting and customer portal.</p>
+        </div>
+        <div className="hm-grid">
+          {BUSINESS.map((d) => <AgentCard key={d.code} d={d} />)}
+        </div>
+      </section>
+
+      <section className="section hm-personal" id="personal-agents">
+        <div className="section-heading split-heading">
+          <div>
+            <p className="eyebrow">Personal agentic services</p>
+            <h2>Agents that look after you and your family.</h2>
+          </div>
+          <p>Privacy tools, scheduling tools, elderly family care, news tools and email management — each with its own agent and a private portal. No passwords shared, nothing sent without your approval.</p>
+        </div>
+        <div className="hm-grid">
+          {PERSONAL.map((d) => <AgentCard key={d.code} d={d} />)}
         </div>
       </section>
 
       <section className="section factory-band">
         <div className="factory-copy">
-          <p className="eyebrow">Start before the sales call</p>
-          <h2>Onboarding should begin building the software.</h2>
+          <p className="eyebrow">How the Factory works</p>
+          <h2>Every agent starts the build.</h2>
           <p>
-            Instead of a generic contact form, customers can work through the same discovery questions we would ask in a project meeting. Their answers become the first version of the product specification.
+            Pick a specialist — or let {C.name} pick for you. Register in a minute, talk it through with your agent, and your answers become the plan, the price and a free preview.
           </p>
-          <a className="button button-primary" href="/build">Try the Project Builder</a>
+          <a className="button button-primary" href="/onboarding">How onboarding works</a>
         </div>
-        <div className="factory-map" aria-label="Software factory workflow">
-          <div><span>1</span><strong>Problem</strong><small>What is not working?</small></div>
-          <div><span>2</span><strong>Requirements</strong><small>Who, what, data, integrations?</small></div>
-          <div><span>3</span><strong>Prototype</strong><small>What is the smallest useful product?</small></div>
-          <div><span>4</span><strong>Operate</strong><small>Secure, measure, support, improve.</small></div>
+        <div className="factory-map" aria-label="Factory workflow">
+          <div><span>1</span><strong>Choose</strong><small>A specialist or {C.name}</small></div>
+          <div><span>2</span><strong>Register</strong><small>Email code, no password</small></div>
+          <div><span>3</span><strong>Talk it through</strong><small>Your agent fills in the plan</small></div>
+          <div><span>4</span><strong>Preview & approve</strong><small>Free until you say go</small></div>
         </div>
       </section>
 
-      <section className="section" id="services">
-        <div className="section-heading">
-          <p className="eyebrow">What we do</p>
-          <h2>Use AI where it creates a measurable advantage.</h2>
-          <p>We combine software development, automation, communication, and practical operating experience to solve specific problems.</p>
+      <section className="section hm-premium">
+        <div className="section-heading split-heading">
+          <div>
+            <p className="eyebrow">Premium agents</p>
+            <h2>Need more hands? Add an agent.</h2>
+          </div>
+          <p>Any project can add more specialists as a monthly premium service — marketing, SEO, content, bookkeeping, security and more. {C.name} recommends them, you approve, and our team turns them on from the back office.</p>
         </div>
-        <div className="card-grid">
-          {services.map((service, index) => (
-            <article className="service-card" key={service.title}>
-              <span className="card-number">0{index + 1}</span>
-              <h3>{service.title}</h3>
-              <p>{service.text}</p>
-            </article>
-          ))}
+        <div className="hm-actions">
+          <a className="button button-primary" href="/onboarding/start?path=special">Build something special</a>
+          <a className="button button-secondary" href="/build">Project builder</a>
         </div>
       </section>
 
@@ -171,11 +200,11 @@ export default function Home() {
 
       <section className="cta-section" id="contact">
         <div>
-          <p className="eyebrow">Start with the problem</p>
-          <h2>Have something that should work better?</h2>
-          <p>Use the guided intake to turn the idea into a structured brief, then we can decide whether it needs automation, a custom application, AI, or a simpler solution.</p>
+          <p className="eyebrow">Start with {C.name}</p>
+          <h2>Not sure which agent you need?</h2>
+          <p>Tell {C.name} what you&apos;re trying to fix. He&apos;ll send you to the right specialist — or put together a custom team.</p>
         </div>
-        <a className="button button-light" href="/build">Start Building</a>
+        <a className="button button-light" href="/onboarding/start?path=agent">Talk to {C.name}</a>
       </section>
 
       <footer>

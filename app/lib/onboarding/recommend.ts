@@ -18,30 +18,32 @@ export function opportunities(a: Answers): Opportunity[] {
     if (!out.some((x) => x.key === o.key)) out.push(o);
   };
 
-  // Shared, from the five systems
-  if (s.scheduling.tool === "phone" || s.scheduling.improve.includes("online_booking") || a.goals.includes("no_missed_calls")) {
-    push({ key: "answer_24_7", title: "Answer and book 24/7", why: "Calls, texts and chats after hours become booked appointments instead of voicemails.", impact: "high", packages: ["ai_receptionist", "sms_reminders"] });
-  }
-  if (s.scheduling.improve.includes("no_shows") || s.scheduling.improve.includes("reminders") || has(a, "noShows", "high") || has(a, "noShows", "medium")) {
-    push({ key: "no_shows", title: "Cut no-shows", why: "Text reminders with one-tap confirm and reschedule fill the calendar.", impact: "high", packages: ["sms_reminders", "hc_no_show_reducer"] });
-  }
-  if (s.crm.tool === "none" || s.crm.tool === "spreadsheet" || s.crm.improve.includes("follow_ups")) {
-    push({ key: "follow_up", title: "Never lose a lead", why: "One customer list with follow-up reminders means no lead falls through the cracks.", impact: "high", packages: ["re_lead_nurture_agent"] });
-  }
-  if (s.social.tool === "inactive" || s.social.tool === "occasional" || s.social.improve.includes("consistent")) {
-    push({ key: "social", title: "Post consistently without the work", why: "Drafts in your voice every week, posted only when you approve.", impact: "medium", packages: ["social_autopilot"] });
-  }
-  if (a.goals.includes("reviews") || s.social.improve.includes("reviews") || (k && k.testimonials.length === 0)) {
-    push({ key: "reviews", title: "More five-star reviews", why: "Ask happy customers at the right moment; reviews drive local search.", impact: "medium", packages: ["review_booster"] });
-  }
-  if (s.accounting.tool === "paper" || s.accounting.improve.includes("current_books") || a.goals.includes("clean_books")) {
-    push({ key: "books", title: "Books that keep themselves current", why: "Bank transactions categorized and a monthly close ready for review.", impact: "medium", packages: ["bookkeeping_agent"] });
-  }
-  if (s.accounting.improve.includes("get_paid") || s.accounting.improve.includes("invoicing") || a.goals.includes("get_paid")) {
-    push({ key: "payments", title: "Get paid faster", why: "Invoices with a pay button in the customer portal.", impact: "medium", packages: ["online_payments"] });
-  }
-  if (s.marketing.tool === "word_of_mouth" || s.marketing.improve.includes("repeat") || a.goals.includes("repeat")) {
-    push({ key: "repeat", title: "Turn past customers into repeat business", why: "A monthly newsletter keeps you in front of everyone you've served.", impact: "medium", packages: ["email_newsletter"] });
+  // Shared, from the five business systems
+  if (getIndustry(a.industry).track === "business") {
+    if (s.scheduling.tool === "phone" || s.scheduling.improve.includes("online_booking") || a.goals.includes("no_missed_calls")) {
+      push({ key: "answer_24_7", title: "Answer and book 24/7", why: "Calls, texts and chats after hours become booked appointments instead of voicemails.", impact: "high", packages: ["ai_receptionist", "sms_reminders"] });
+    }
+    if (s.scheduling.improve.includes("no_shows") || s.scheduling.improve.includes("reminders") || has(a, "noShows", "high") || has(a, "noShows", "medium")) {
+      push({ key: "no_shows", title: "Cut no-shows", why: "Text reminders with one-tap confirm and reschedule fill the calendar.", impact: "high", packages: ["sms_reminders", "hc_no_show_reducer"] });
+    }
+    if (s.crm.tool === "none" || s.crm.tool === "spreadsheet" || s.crm.improve.includes("follow_ups")) {
+      push({ key: "follow_up", title: "Never lose a lead", why: "One customer list with follow-up reminders means no lead falls through the cracks.", impact: "high", packages: ["re_lead_nurture_agent"] });
+    }
+    if (s.social.tool === "inactive" || s.social.tool === "occasional" || s.social.improve.includes("consistent")) {
+      push({ key: "social", title: "Post consistently without the work", why: "Drafts in your voice every week, posted only when you approve.", impact: "medium", packages: ["social_autopilot"] });
+    }
+    if (a.goals.includes("reviews") || s.social.improve.includes("reviews") || (k && k.testimonials.length === 0)) {
+      push({ key: "reviews", title: "More five-star reviews", why: "Ask happy customers at the right moment; reviews drive local search.", impact: "medium", packages: ["review_booster"] });
+    }
+    if (s.accounting.tool === "paper" || s.accounting.improve.includes("current_books") || a.goals.includes("clean_books")) {
+      push({ key: "books", title: "Books that keep themselves current", why: "Bank transactions categorized and a monthly close ready for review.", impact: "medium", packages: ["bookkeeping_agent"] });
+    }
+    if (s.accounting.improve.includes("get_paid") || s.accounting.improve.includes("invoicing") || a.goals.includes("get_paid")) {
+      push({ key: "payments", title: "Get paid faster", why: "Invoices with a pay button in the customer portal.", impact: "medium", packages: ["online_payments"] });
+    }
+    if (s.marketing.tool === "word_of_mouth" || s.marketing.improve.includes("repeat") || a.goals.includes("repeat")) {
+      push({ key: "repeat", title: "Turn past customers into repeat business", why: "A monthly newsletter keeps you in front of everyone you've served.", impact: "medium", packages: ["email_newsletter"] });
+    }
   }
 
   // Industry-specific
@@ -76,6 +78,35 @@ export function opportunities(a: Answers): Opportunity[] {
       push({ key: "bids", title: "Win more bids", why: "A bid calendar and follow-ups until every bid has a decision.", impact: "medium", packages: ["cn_bid_manager"] });
       if (has(a, "billing", "draws") || has(a, "billing", "cost_plus")) push({ key: "draws", title: "Faster draws", why: "Lender-ready draw requests and retainage tracking.", impact: "medium", packages: ["cn_draw_billing"] });
       push({ key: "subs", title: "Subs and paperwork under control", why: "Certificates of insurance and lien waivers tracked before you pay.", impact: "medium", packages: ["cn_sub_portal"] });
+      break;
+    case "privacy_tools":
+      push({ key: "brokers", title: "Get your home address offline", why: "People-search sites sell your address and phone; removal requests take them down and re-scans keep them down.", impact: "high", packages: [] });
+      if (has(a, "concerns", "scams") || a.systems.privacy.improve.includes("scam_calls")) push({ key: "scams", title: "Stop the scam calls and texts", why: "Suspicious calls and texts are screened and explained before anyone falls for them.", impact: "high", packages: ["pv_scam_shield"] });
+      if (has(a, "concerns", "identity") || !has(a, "already", "credit_freeze")) push({ key: "identity", title: "Freeze your credit and watch your identity", why: "A credit freeze is free and stops most new-account fraud; we walk you through it.", impact: "medium", packages: ["pv_identity_guard"] });
+      if (has(a, "protect", "kids") || has(a, "concerns", "kids_online")) push({ key: "kids", title: "Safer devices for the kids", why: "Age-right settings and a weekly summary for parents.", impact: "medium", packages: ["pv_kids_safety"] });
+      if (has(a, "protect", "parents")) push({ key: "parents", title: "Protect your parents from scams", why: "Seniors are the top target for phone and gift-card scams; a phone assistant and family alerts help.", impact: "high", packages: ["pv_scam_shield", "voice_assistant", "family_sharing"] });
+      break;
+    case "scheduling_tools":
+      if (has(a, "whose", "family") || has(a, "week", "kids")) push({ key: "family", title: "Carpools and practices handled", why: "School and team emails become calendar events with who's driving.", impact: "high", packages: ["sc_family_coordinator", "family_sharing"] });
+      if (has(a, "pain", "back_and_forth") || has(a, "week", "meetings")) push({ key: "meetings", title: "End the back-and-forth", why: "A booking link plus an agent that finds the time by email.", impact: "high", packages: ["sc_meeting_agent"] });
+      if (has(a, "pain", "forgetting")) push({ key: "reminders", title: "Reminders that reach you", why: "Text alerts so nothing slips.", impact: "medium", packages: ["text_alerts"] });
+      break;
+    case "elder_care":
+      if (has(a, "living", "alone") || has(a, "needs", "checkins")) push({ key: "checkins", title: "A daily check-in call", why: "A friendly call every day, with family alerted if something seems wrong.", impact: "high", packages: ["ec_checkin_calls"] });
+      if (has(a, "careTeam", "siblings")) push({ key: "siblings", title: "Share the load with your siblings", why: "Everyone sees the calendar, signs up for visits and gets a weekly update.", impact: "high", packages: ["family_sharing", "ec_family_updates"] });
+      if (has(a, "needs", "bills")) push({ key: "bills", title: "Bills and mail under control", why: "Nothing missed, nothing paid twice, scam mail flagged.", impact: "medium", packages: ["ec_bills_mail"] });
+      if (has(a, "careTeam", "paid")) push({ key: "caregivers", title: "Caregiver hours and costs, shared fairly", why: "Shifts, timesheets and a cost split among the family.", impact: "medium", packages: ["ec_caregiver_pay"] });
+      push({ key: "benefits", title: "Benefits they may be missing", why: "Medicare, Medicaid, VA and local NC programs checked.", impact: "medium", packages: ["ec_benefits_finder"] });
+      break;
+    case "news_tools":
+      if (has(a, "topics", "nc_politics") || has(a, "topics", "national")) push({ key: "bills", title: "Know before the vote", why: "Bills on your topics tracked with plain-English summaries and how your legislators voted.", impact: "high", packages: ["nw_bill_tracker"] });
+      if (has(a, "format", "audio")) push({ key: "audio", title: "Listen on the drive", why: "Your briefing as a private podcast.", impact: "medium", packages: ["nw_audio_briefing"] });
+      if (has(a, "balance", "both_sides")) push({ key: "views", title: "See every side", why: "Big stories from several outlets, side by side.", impact: "medium", packages: ["nw_compare_views"] });
+      break;
+    case "email_management":
+      if (has(a, "help", "drafts") || has(a, "volume", "150_400") || has(a, "volume", "400_plus")) push({ key: "replies", title: "Replies drafted for you", why: "Drafts in your voice, ready to approve and send.", impact: "high", packages: ["em_reply_agent"] });
+      if (has(a, "help", "follow_up")) push({ key: "followups", title: "Nothing waiting forever", why: "A waiting-for list with gentle follow-ups.", impact: "medium", packages: ["em_follow_up"] });
+      if (has(a, "clutter", "receipts") || has(a, "help", "attachments")) push({ key: "receipts", title: "Receipts ready for tax time", why: "Receipts and bills pulled into one report each month.", impact: "medium", packages: ["em_receipts"] });
       break;
     case "general":
       if (a.special.trim()) push({ key: "custom", title: "Your custom feature, scoped", why: "We'll design and price what you described before any work starts.", impact: "high", packages: ["gb_custom_feature"] });

@@ -1,8 +1,10 @@
 // The five business systems every onboarding improves, the shared goals, and look-and-feel options. Browser-safe.
 
-import type { Option } from "./catalog-data";
+import type { IndustryDef, Option } from "./catalog-data";
 
-export type SystemCode = "scheduling" | "crm" | "marketing" | "social" | "accounting";
+export type SystemCode = "scheduling" | "crm" | "marketing" | "social" | "accounting" | "inbox" | "calendar" | "privacy" | "care" | "news";
+
+export const BUSINESS_SYSTEMS: SystemCode[] = ["scheduling", "crm", "marketing", "social", "accounting"];
 
 export type SystemDef = { code: SystemCode; name: string; icon: string; question: string; tools: Option[]; improve: Option[] };
 
@@ -34,6 +36,32 @@ export const SYSTEMS: SystemDef[] = [
     tools: [o("paper", "Paper or spreadsheet"), o("quickbooks", "QuickBooks"), o("xero", "Xero"), o("accountant", "Our accountant handles it"), o("other", "Something else")],
     improve: [o("current_books", "Books always up to date"), o("invoicing", "Faster invoicing"), o("get_paid", "Get paid faster"), o("expenses", "Expense & receipt tracking"), o("profitability", "Know profit by job or client"), o("tax_ready", "Tax-ready every quarter")],
   },
+  // Personal services
+  {
+    code: "inbox", name: "Email", icon: "📧", question: "Where does your email live?",
+    tools: [o("gmail", "Gmail"), o("outlook", "Outlook / Microsoft 365"), o("icloud", "iCloud"), o("yahoo", "Yahoo"), o("several", "Several accounts")],
+    improve: [o("less_clutter", "Less clutter"), o("important_first", "Important mail first"), o("faster_replies", "Faster replies"), o("unsubscribe", "Unsubscribe from junk"), o("find_fast", "Find things fast"), o("follow_ups", "Follow-up reminders")],
+  },
+  {
+    code: "calendar", name: "Calendar", icon: "🗓️", question: "How do you keep track of plans?",
+    tools: [o("google", "Google Calendar"), o("outlook", "Outlook"), o("apple", "Apple Calendar"), o("paper", "Paper or wall calendar"), o("none", "Memory and texts")],
+    improve: [o("one_calendar", "One calendar for everything"), o("reminders", "Reminders that work"), o("family_sharing", "Share with family"), o("booking_link", "A booking link"), o("daily_plan", "A daily plan"), o("no_conflicts", "No double-booking")],
+  },
+  {
+    code: "privacy", name: "Privacy & security", icon: "🔒", question: "How are your passwords and accounts handled today?",
+    tools: [o("password_manager", "A password manager"), o("browser", "Saved in the browser"), o("same_password", "Mostly the same password"), o("notebook", "Written down"), o("unsure", "Not sure")],
+    improve: [o("brokers", "Off people-search sites"), o("breach_alerts", "Breach alerts"), o("strong_logins", "Stronger passwords & 2-step sign-in"), o("scam_calls", "Fewer scam calls"), o("safe_devices", "Safer devices"), o("kids", "Kids' safety")],
+  },
+  {
+    code: "care", name: "Care coordination", icon: "🤝", question: "How does the family coordinate care today?",
+    tools: [o("group_text", "Group texts"), o("calls", "Phone calls"), o("shared_doc", "A shared document"), o("care_app", "A care app"), o("one_person", "One person does it all")],
+    improve: [o("shared_calendar", "A shared calendar"), o("med_reminders", "Medication reminders"), o("everyone_updated", "Everyone kept updated"), o("split_tasks", "Split the work fairly"), o("records", "Records in one place"), o("checkins", "Daily check-ins")],
+  },
+  {
+    code: "news", name: "News", icon: "📰", question: "How do you get your news today?",
+    tools: [o("tv", "TV & radio"), o("social", "Social media"), o("apps", "News apps & sites"), o("paper", "Newspaper"), o("newsletters", "Email newsletters")],
+    improve: [o("less_noise", "Less noise"), o("trusted", "Trusted sources"), o("local", "More local news"), o("alerts", "Alerts on my topics"), o("balanced", "Balanced viewpoints"), o("time", "Less time")],
+  },
 ];
 
 export const GOALS: Option[] = [
@@ -63,3 +91,12 @@ export const MODEL_PREFERENCES: Option[] = [
 export const TONES: Option[] = [o("friendly", "Friendly & local"), o("professional", "Professional"), o("warm", "Warm & caring"), o("straight", "Straight-talking")];
 
 export const labelOf = (list: Option[] | undefined, value: string) => list?.find((x) => x.value === value)?.label ?? value;
+
+/** The systems an onboarding asks about. */
+export function systemsFor(def: Pick<IndustryDef, "systems">): SystemDef[] {
+  const codes = (def.systems as SystemCode[] | undefined) ?? BUSINESS_SYSTEMS;
+  return codes.map((c) => SYSTEMS.find((s) => s.code === c)).filter((s): s is SystemDef => !!s);
+}
+
+/** The goals an onboarding offers. */
+export const goalsFor = (def: Pick<IndustryDef, "goals">): Option[] => def.goals ?? GOALS;

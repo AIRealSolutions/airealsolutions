@@ -60,6 +60,8 @@ export const OFFICE_MODULES: OfficeModule[] = [
     summary: "Factory customer accounts, promotions and credits.", bullets: [] },
   { slug: "onboarding-builds", label: "Onboarding builds", group: "Factory", phase: 0, ready: true,
     summary: "Every registered onboarding build, its progress and the project it became.", bullets: [] },
+  { slug: "premium-agents", label: "Premium agents", group: "Factory", phase: 0, ready: true,
+    summary: "Add specialist AI agents to any project as a monthly premium service; pause, resume or cancel them.", bullets: [] },
   { slug: "factory-connections", label: "Connections", group: "Factory", phase: 0, ready: true,
     summary: "Google, GitHub, Vercel and Supabase accounts.", bullets: [] },
   { slug: "studio", label: "Content Studio", group: "Grow", phase: 6, ready: true,

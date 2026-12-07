@@ -5,8 +5,23 @@ import { INDUSTRIES, type IndustryDef } from "./catalog-data";
 export { INDUSTRIES };
 export type { IndustryDef };
 
-/** The specialized industries (everything except the general onboarding). */
-export const SPECIALIZED = INDUSTRIES.filter((d) => d.code !== "general");
+/** The specialized business industries (everything except the general onboarding and personal services). */
+export const SPECIALIZED = INDUSTRIES.filter((d) => d.track === "business" && d.code !== "general");
+
+/** Personal agentic services. */
+export const PERSONAL = INDUSTRIES.filter((d) => d.track === "personal");
+
+// Short, shareable start-page slugs: /start/<slug>.
+const SLUGS: Record<string, string> = {
+  real_estate: "real-estate", financial_advising: "financial-advising", health_care: "health-care", home_repair: "home-repair",
+  construction: "construction", general: "small-business", privacy_tools: "privacy", scheduling_tools: "scheduling",
+  elder_care: "family-care", news_tools: "news", email_management: "email",
+};
+export const slugOf = (code: string) => SLUGS[code] ?? code.replace(/_/g, "-");
+export const bySlug = (slug: string) => INDUSTRIES.find((d) => slugOf(d.code) === slug || d.code.replace(/_/g, "-") === slug);
+export const startPath = (code: string) => `/start/${slugOf(code)}`;
+/** Where "Start" goes: the registration and onboarding wizard for this specialty. */
+export const wizardPath = (code: string) => `/onboarding/start?industry=${code}&path=${code === "general" ? "general" : "industry"}`;
 
 export const INDUSTRY_CODES = INDUSTRIES.map((d) => d.code);
 
