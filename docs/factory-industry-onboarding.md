@@ -1,16 +1,49 @@
-# Industry onboarding
+# Industry onboarding and personal agentic services
 
 `/onboarding` is the Factory's custom onboarding for **Real Estate, Financial Advising, Health Care, Home Repair Services
-and Construction**, plus a **General** onboarding for any other business. It builds on the vertical engine described in
-[factory-verticals.md](./factory-verticals.md) (the same `factory_vertical_*` RPCs, the same Factory project, preview and
-workspace).
+and Construction**, plus a **General** onboarding for any other business, and eight **personal agentic services**:
+Privacy Tools, Scheduling Tools, Elderly Family Care, News Tools, Email Management, Travel Agent, Stock Agent and Shopping Agent. It builds on the vertical engine
+described in [factory-verticals.md](./factory-verticals.md) (the same `factory_vertical_*` RPCs, the same Factory
+project, preview and workspace).
+
+## The agents
+
+**Cicero** is the Factory manager: he greets agent-first visitors, routes them to a specialist and coordinates builds.
+Each onboarding has its own named specialist (`agent` in `catalog-data.ts`), who introduces the build at registration,
+runs the chat and is named in the AI agent's system prompt.
+
+| Onboarding | Agent | Start page |
+| --- | --- | --- |
+| Real Estate | Vesta | `/start/real-estate` |
+| Financial Advising | Moneta | `/start/financial-advising` |
+| Health Care | Salus | `/start/health-care` |
+| Home Repair Services | Vulcan | `/start/home-repair` |
+| Construction | Vitruvius | `/start/construction` |
+| General business | Felix | `/start/small-business` |
+| Privacy Tools | Janus | `/start/privacy` |
+| Scheduling Tools | Aurora | `/start/scheduling` |
+| Elderly Family Care | Pia | `/start/family-care` |
+| News Tools | Mercury | `/start/news` |
+| Email Management | Iris | `/start/email` |
+| Travel Agent | Marco | `/start/travel` |
+| Stock Agent | Fortuna | `/start/stocks` |
+| Shopping Agent | Copia | `/start/shopping` |
+
+`/start` lists them all with Cicero. Every start page is static, has its own title and Open Graph tags, and a share box
+that copies the link or sends it by email, text, Facebook or LinkedIn. Typing a group name adds `?ref=<group>&utm_source=<group>`,
+which registration saves with the build, so the Office shows which group each sign-up came from. The old
+`/onboarding/<industry>` pages redirect permanently to `/start/<slug>` (`next.config.ts`).
+
+Personal services (`track: "personal"`) use their own systems (inbox, calendar, privacy, care, news, travel, investing, shopping in `systems.ts`),
+goals, included packages, personal add-ons (family sharing, text alerts, phone assistant, priority support) and two
+household usage tiers. The wizard switches its wording ("About you", a private portal, no business hours or service area).
 
 ## How a customer starts
 
 | Path | Link | What happens |
 | --- | --- | --- |
-| Start with the onboarding agent | `/onboarding/start?path=agent` | The chat is the main panel; the agent fills in the form while they talk. |
-| Pick an industry | `/onboarding/<industry>` → `/onboarding/start?industry=<code>&path=industry` | Industry questions, portal, add-ons and rules. |
+| Talk to Cicero | `/onboarding/start?path=agent` | The chat is the main panel; Cicero fills in the form while they talk and routes them to a specialist. |
+| Pick a specialist | `/start/<slug>` → `/onboarding/start?industry=<code>&path=industry` | Industry or personal questions, portal, add-ons and rules. |
 | General business | `/onboarding/start?industry=general&path=general` | The same systems and portal with general questions. |
 | Build something special | `/onboarding/start?path=special` | General onboarding, plus a required description of what to build. |
 
@@ -67,12 +100,28 @@ After changing it, regenerate and apply the seed:
 node --experimental-strip-types scripts/onboarding-catalog-sql.mts   # writes docs/factory-industry-onboarding.sql
 ```
 
-Then run the SQL on the Factory Supabase project. It widens the package `kind` check to `addon`/`industry`, upserts
+Then run the SQL on the Factory Supabase project (after `docs/factory-premium-agents.sql`, which creates the premium agent catalog table). It widens the package `kind` check to `addon`/`industry`, upserts
 add-ons, plans, verticals and packages, and deactivates removed codes.
+
+## Premium agents
+
+Any project can get more agents as a monthly premium service, added from the Office at **Factory → Premium agents**
+(`/office/premium-agents`). Schema and functions: `docs/factory-premium-agents.sql` (migration `factory_premium_agents`).
+
+- `factory_premium_agents`: the catalog, seeded from `PREMIUM_AGENTS` in `catalog-data.ts` by the catalog script: the
+  fourteen named specialists (usable on any project) and eight specialties (marketing, SEO, content, CRM, bookkeeping,
+  automation, QA & security, developer).
+- `factory_project_premium_agents`: what each project has, with its own monthly price, name, notes and status
+  (`active`, `paused`, `cancelled`); one live copy of an agent per project.
+- `factory_admin_premium_projects`, `factory_admin_premium_agent_add`, `factory_admin_premium_agent_set_status`: admin
+  only (`private.factory_is_admin()`). Adding a specialty agent also turns on that specialty in `factory_project_agents`;
+  pausing or cancelling pauses or retires it. Every change is logged to `factory_project_events` (`premium_agent_*`).
+- Customers can read their own projects' premium agents (RLS); only admins change them.
 
 ## Files
 
-- `app/onboarding/`: hub, industry pages, wizard (`_components/Wizard.tsx`), agent chat, discovery panel, portal
+- `app/start/`: shareable start pages and the Cicero index; `app/page.tsx` is the home page with the agent cards.
+- `app/onboarding/`: hub, wizard (`_components/Wizard.tsx`), agent chat, discovery panel, portal
   preview, status. Styles are scoped under `.ob` in `onboarding.css`.
 - `app/lib/onboarding/`: catalog, answers, knowledge base, estimate, recommendations, brief, site spec (pages `/`,
   `/book`, `/portal`, `/faq`, `/about`, `/contact`; entities for appointments, requests, schedule changes and messages).

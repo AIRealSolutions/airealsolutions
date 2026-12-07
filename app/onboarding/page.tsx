@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import { BASIC_ADDONS } from "../lib/onboarding/catalog-data";
 import { usd } from "../lib/onboarding/catalog";
-import { getIndustry, SPECIALIZED } from "../lib/onboarding/industries";
-import { SYSTEMS } from "../lib/onboarding/systems";
+import { getIndustry, PERSONAL, SPECIALIZED, startPath } from "../lib/onboarding/industries";
+import { BUSINESS_SYSTEMS, SYSTEMS } from "../lib/onboarding/systems";
 
 export const metadata: Metadata = {
   title: "Industry onboarding — scheduling, CRM, marketing, social, accounting & a customer portal",
 };
 
-const slug = (code: string) => code.replace(/_/g, "-");
 const general = getIndustry("general");
 
 const PATHS = [
@@ -64,27 +63,47 @@ export default function OnboardingHub() {
           <p className="note">Each one asks the questions that matter in your field, follows its rules, and comes with industry add-ons.</p>
           <div className="grid" style={{ marginTop: "1.2rem" }}>
             {SPECIALIZED.map((d) => (
-              <a key={d.code} className="card industry-card" href={`/onboarding/${slug(d.code)}`} style={{ "--c": d.color } as React.CSSProperties}>
+              <a key={d.code} className="card industry-card" href={startPath(d.code)} style={{ "--c": d.color } as React.CSSProperties}>
                 <span className="icon" aria-hidden>{d.icon}</span>
                 <strong>{d.name}</strong>
                 <p>{d.tagline}</p>
                 <p style={{ fontSize: ".85rem" }}>{d.who}</p>
                 <span className="price-tag" style={{ color: d.color }}>From {usd(d.plan.monthly_price_cents / 100)}/mo · {d.industryAddons.length} industry add-ons</span>
-                <span className="go">Explore {d.short.toLowerCase()} →</span>
+                <span className="note">With <strong>{d.agent.name}</strong>, {d.agent.title.toLowerCase()}</span>
+                <span className="go">Meet {d.agent.name} →</span>
               </a>
             ))}
-            <a className="card industry-card" href="/onboarding/start?industry=general&path=general" style={{ "--c": general.color } as React.CSSProperties}>
+            <a className="card industry-card" href={startPath("general")} style={{ "--c": general.color } as React.CSSProperties}>
               <span className="icon" aria-hidden>{general.icon}</span>
               <strong>Any other business</strong>
               <p>{general.tagline}</p>
               <span className="price-tag" style={{ color: general.color }}>From {usd(general.plan.monthly_price_cents / 100)}/mo</span>
-              <span className="go">Start general onboarding →</span>
+              <span className="note">With <strong>{general.agent.name}</strong>, {general.agent.title.toLowerCase()}</span>
+              <span className="go">Meet {general.agent.name} →</span>
             </a>
           </div>
         </div>
       </section>
 
-      <section className="band band-white">
+      <section className="band band-white" id="personal">
+        <div className="wrap">
+          <span className="eyebrow">Personal agentic services</span>
+          <h2>Agents for you and your family</h2>
+          <div className="grid" style={{ marginTop: "1.2rem" }}>
+            {PERSONAL.map((d) => (
+              <a key={d.code} className="card industry-card" href={startPath(d.code)} style={{ "--c": d.color } as React.CSSProperties}>
+                <span className="icon" aria-hidden>{d.icon}</span>
+                <strong>{d.name}</strong>
+                <p>{d.tagline}</p>
+                <span className="price-tag" style={{ color: d.color }}>From {usd(d.plan.monthly_price_cents / 100)}/mo</span>
+                <span className="go">Meet {d.agent.name} →</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="band">
         <div className="wrap">
           <span className="eyebrow">How it works</span>
           <h2>From what you have to a working preview</h2>
@@ -103,7 +122,7 @@ export default function OnboardingHub() {
           <span className="eyebrow">Every onboarding improves</span>
           <h2>Five systems, one place</h2>
           <div className="grid">
-            {SYSTEMS.map((s) => (
+            {SYSTEMS.filter((s) => BUSINESS_SYSTEMS.includes(s.code)).map((s) => (
               <div className="card" key={s.code}>
                 <h3><span aria-hidden>{s.icon}</span> {s.name}</h3>
                 <ul>{s.improve.slice(0, 4).map((o) => <li key={o.value}>{o.label}</li>)}</ul>

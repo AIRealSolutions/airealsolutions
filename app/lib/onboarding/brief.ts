@@ -5,7 +5,7 @@ import type { Catalog, Estimate } from "./catalog";
 import { credits, usd } from "./catalog";
 import { getIndustry } from "./industries";
 import type { Opportunity } from "./recommend";
-import { GOALS, labelOf, NOTICE_HOURS, PORTAL_CHANNELS, RESCHEDULE_RULES, SYSTEMS, TIMELINES } from "./systems";
+import { goalsFor, labelOf, NOTICE_HOURS, PORTAL_CHANNELS, RESCHEDULE_RULES, systemsFor, TIMELINES } from "./systems";
 
 const list = (xs: string[]) => (xs.length ? xs.map((x) => `- ${x}`).join("\n") : "- (none given)");
 
@@ -85,7 +85,7 @@ ${list(def.focus)}
 ${list(def.compliance)}
 
 ## Systems today → what to improve
-${SYSTEMS.map((s) => {
+${systemsFor(def).map((s) => {
   const v = a.systems[s.code];
   return `- ${s.name}: today ${v.tool ? labelOf(s.tools, v.tool) : "(not given)"}; improve: ${v.improve.map((x) => labelOf(s.improve, x)).join(", ") || "(not given)"}`;
 }).join("\n")}
@@ -99,7 +99,7 @@ ${SYSTEMS.map((s) => {
 ${a.portalExtra.trim() ? `- Also: ${a.portalExtra.trim()}\n` : ""}- Every request has a status the ${def.portal.clientNoun} can see; every message and change is logged on the CRM record.
 
 ## Goals
-${list(a.goals.map((g) => labelOf(GOALS, g)))}
+${list(a.goals.map((g) => labelOf(goalsFor(def), g)))}
 - Timeline: ${labelOf(TIMELINES, a.timeline)}
 ${a.notes.trim() ? `- Notes: ${a.notes.trim()}\n` : ""}
 ## Plan

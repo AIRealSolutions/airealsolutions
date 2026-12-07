@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { explain, rpc, saveSession, sendCode, verifyCode, type Session } from "../../lib/recycling/factory-client";
+import type { AgentPersona } from "../../lib/onboarding/catalog-data";
 import type { IndustryDef } from "../../lib/onboarding/industries";
 
 export type Registration = { contactName: string; businessName: string; phone: string };
@@ -28,9 +29,10 @@ function sourceInfo(): Record<string, string> {
  * recorded in factory_onboarding_builds. Signed-in customers only confirm their details.
  */
 export default function Register({
-  def, path, session, initial, onSession, onRegistered,
+  def, agent, path, session, initial, onSession, onRegistered,
 }: {
   def: IndustryDef;
+  agent: AgentPersona;
   path: string;
   session: Session | null;
   initial: Registration;
@@ -58,7 +60,7 @@ export default function Register({
   }
 
   async function send() {
-    if (!detailsOk) return setMsg({ text: "Enter your name and your business name.", err: true });
+    if (!detailsOk) return setMsg({ text: def.track === "personal" ? "Enter your name and a name for this." : "Enter your name and your business name.", err: true });
     if (!emailOk) return setMsg({ text: "Enter a valid email.", err: true });
     if (!agree) return setMsg({ text: "Please accept the terms to continue.", err: true });
     setBusy(true);
@@ -89,7 +91,7 @@ export default function Register({
 
   async function startSignedIn() {
     if (!session) return;
-    if (!detailsOk) return setMsg({ text: "Enter your name and your business name.", err: true });
+    if (!detailsOk) return setMsg({ text: def.track === "personal" ? "Enter your name and a name for this." : "Enter your name and your business name.", err: true });
     if (!agree) return setMsg({ text: "Please accept the terms to continue.", err: true });
     setBusy(true);
     setMsg(null);
@@ -110,6 +112,10 @@ export default function Register({
     <section className="panel register">
       <span className="eyebrow">{def.icon} {path === "special" ? "Build something special" : path === "agent" ? "Onboarding agent" : `${def.name} onboarding`}</span>
       <h2>Register to start your build</h2>
+      <div className="agent-intro">
+        <span className="agent-avatar" aria-hidden>{agent.name[0]}</span>
+        <p><strong>{agent.name}</strong>, {agent.title.toLowerCase()}, will work with you. {agent.bio}</p>
+      </div>
       <p className="sub">
         Every build is saved to your account, so you can pick up where you left off, and your onboarding agent, knowledge base and free preview stay
         private to you. It takes a minute — no password, just a code by email.
@@ -120,7 +126,7 @@ export default function Register({
           <input value={r.contactName} autoComplete="name" onChange={(e) => setR({ ...r, contactName: e.target.value })} />
         </label>
         <label className="field">
-          Business name
+          {def.track === "personal" ? "Name for this (you or your family)" : "Business name"}
           <input value={r.businessName} autoComplete="organization" onChange={(e) => setR({ ...r, businessName: e.target.value })} />
         </label>
         <label className="field">
@@ -130,7 +136,7 @@ export default function Register({
         {!session && (
           <label className="field">
             Email
-            <input type="email" value={email} autoComplete="email" disabled={sent} placeholder="you@yourbusiness.com" onChange={(e) => setEmail(e.target.value)} />
+            <input type="email" value={email} autoComplete="email" disabled={sent} placeholder={def.track === "personal" ? "you@example.com" : "you@yourbusiness.com"} onChange={(e) => setEmail(e.target.value)} />
           </label>
         )}
       </div>

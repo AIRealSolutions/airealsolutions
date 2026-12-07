@@ -4,7 +4,7 @@
 import type { IndustryDef } from "./catalog-data";
 import { getIndustry, INDUSTRY_CODES, isIndustry, type Path, PATHS } from "./industries";
 import { industryAnswersFromKnowledge, sanitizeKnowledge, type KnowledgeBase } from "./knowledge";
-import { GOALS, MODEL_PREFERENCES, NOTICE_HOURS, PORTAL_CHANNELS, RESCHEDULE_RULES, SYSTEMS, TIMELINES, TONES, type SystemCode } from "./systems";
+import { goalsFor, MODEL_PREFERENCES, NOTICE_HOURS, PORTAL_CHANNELS, RESCHEDULE_RULES, SYSTEMS, systemsFor, TIMELINES, TONES, type SystemCode } from "./systems";
 
 export type SystemAnswer = { tool: string; improve: string[] };
 export type IndustryValue = string | string[];
@@ -131,7 +131,7 @@ const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v.trim());
 export function stepProblems(step: number, a: Answers): string[] {
   const p: string[] = [];
   if (step === 1) {
-    if (a.businessName.trim().length < 2) p.push("Enter your business name.");
+    if (a.businessName.trim().length < 2) p.push(getIndustry(a.industry).track === "personal" ? "Enter a name for this (your name or your family's)." : "Enter your business name.");
     if (!a.city.trim() && !a.serviceArea.trim()) p.push("Enter your city or service area.");
     if (a.contactEmail && !isEmail(a.contactEmail)) p.push("Check the contact email.");
   }
@@ -210,7 +210,7 @@ export type AgentUpdate = { field: string; value?: string; values?: string[] };
 const TEXT_FIELDS = ["businessName", "contactName", "phone", "contactEmail", "city", "state", "serviceArea", "hours", "teamSize", "special", "notes", "portalExtra", "brandName", "tagline", "website"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 const LIST_FIELDS: Record<string, (def: IndustryDef) => { value: string }[]> = {
-  goals: () => GOALS,
+  goals: (d) => goalsFor(d),
   bookingTypes: (d) => d.scheduling.types,
   portalRequests: (d) => d.portal.requestTypes,
   portalFeatures: (d) => d.portal.features,
@@ -229,7 +229,7 @@ export function agentFieldGuide(def: IndustryDef, basicAddonCodes: string[]): st
     `industry (value): switch the onboarding to another industry: ${INDUSTRY_CODES.join(" | ")}`,
     ...Object.entries(CHOICE_FIELDS).map(([k, v]) => `${k} (value): ${opts(v)}`),
     ...Object.entries(LIST_FIELDS).map(([k, f]) => `${k} (values, replaces the list): ${k === "addons" ? [...basicAddonCodes, ...f(def).map((x) => x.value)].join(" | ") : opts(f(def))}`),
-    ...SYSTEMS.map((s) => `systems.${s.code}.tool (value): ${opts(s.tools)}; systems.${s.code}.improve (values): ${opts(s.improve)}`),
+    ...systemsFor(def).map((s) => `systems.${s.code}.tool (value): ${opts(s.tools)}; systems.${s.code}.improve (values): ${opts(s.improve)}`),
     ...def.questions.map((q) => `industry.${q.key} (${q.type === "chips" ? "values" : "value"})${q.options ? `: ${opts(q.options)}` : ": free text"} — ${q.label}`),
   ];
   return lines.join("\n");

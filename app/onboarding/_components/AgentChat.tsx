@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { STEPS, type AgentUpdate, type Answers } from "../../lib/onboarding/answers";
+import type { AgentPersona } from "../../lib/onboarding/catalog-data";
 import type { IndustryDef } from "../../lib/onboarding/industries";
 import { authedFetch, type GetAuth } from "./authed-fetch";
 
@@ -24,19 +25,23 @@ const SUGGESTIONS: Record<number, string[]> = {
  * `main` puts the chat first (the "start with the onboarding agent" path); otherwise it sits beside the form.
  */
 export default function AgentChat({
-  answers, step, def, main, onUpdates, getAuth, onAuthLost,
+  answers, step, def, agent, main, onUpdates, getAuth, onAuthLost,
 }: {
   getAuth: GetAuth;
   onAuthLost: () => void;
   answers: Answers;
   step: number;
   def: IndustryDef;
+  agent: AgentPersona;
   main?: boolean;
   onUpdates: (updates: AgentUpdate[], goTo: number | null) => string[];
 }) {
-  const greeting = main
-    ? `Hi! I'm your onboarding agent. Tell me about your business in your own words — what you do, where, and what's taking too much of your time — and I'll fill in the onboarding with you. If you have a website or social pages, paste the links and I'll start there.`
-    : `Hi! I'm your onboarding agent for ${def.name}. Ask me anything, or just tell me your answers here and I'll fill in the form for you.`;
+  const personal = def.track === "personal";
+  const greeting = agent.name === "Cicero"
+    ? `Hi! I'm Cicero, manager of the AI Real Solutions Factory. Tell me what you need in your own words — for your business, or for you and your family — and I'll bring in the right specialist and fill in the onboarding with you.`
+    : main
+      ? `Hi! I'm ${agent.name}, your ${agent.title.toLowerCase()}. Tell me ${personal ? "what you'd like help with" : "about your business"} in your own words and I'll fill in the onboarding with you.${personal ? "" : " If you have a website or social pages, paste the links and I'll start there."}`
+      : `Hi! I'm ${agent.name}, your ${agent.title.toLowerCase()}. Ask me anything, or just tell me your answers here and I'll fill in the form for you.`;
   const [msgs, setMsgs] = useState<Msg[]>([{ role: "assistant", text: "" }]); // [0] is the greeting, shown live
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,11 +75,11 @@ export default function AgentChat({
   }
 
   return (
-    <div className="panel chat" aria-label="Onboarding agent">
+    <div className="panel chat" aria-label={`${agent.name}, onboarding agent`}>
       <div className="chat-head">
-        <span className="avatar" aria-hidden>✦</span>
+        <span className="avatar" aria-hidden>{agent.name[0]}</span>
         <div>
-          <strong>Onboarding agent</strong>
+          <strong>{agent.name} <small className="note" style={{ fontWeight: 500 }}>· {agent.title}</small></strong>
           <p>On step {step + 1} of {STEPS.length}: {STEPS[step]}. It can fill in the form for you.</p>
         </div>
       </div>
@@ -94,7 +99,7 @@ export default function AgentChat({
       </div>
       <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <textarea
-          aria-label="Message the onboarding agent"
+          aria-label={`Message ${agent.name}`}
           value={text}
           rows={main ? 3 : 2}
           placeholder="Type a question or an answer…"

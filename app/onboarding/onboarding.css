@@ -197,3 +197,14 @@
 @media (max-width: 620px) { .ob .ob-subnav { gap: .7rem; } .ob .ob-subnav .spacer { display: none; } }
 .ob .ob-hero .panel .eyebrow { color: var(--muted); }
 .ob .register .eyebrow { color: var(--brand); }
+/* Named agents */
+.ob .agent-intro { display: flex; gap: .8rem; align-items: flex-start; background: var(--soft); border-radius: 12px; padding: .8rem 1rem; margin: .3rem 0 .6rem; }
+.ob .agent-intro p { margin: 0; font-size: .92rem; color: var(--ink); }
+.ob .agent-avatar { flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.15rem; color: #fff; background: linear-gradient(135deg, var(--brand), var(--accent)); }
+.ob .agent-avatar.lg { width: 4.2rem; height: 4.2rem; font-size: 1.9rem; }
+
+/* Start pages */
+.ob .agent-card .chips .chip { cursor: default; font-size: .82rem; }
+.ob .share-box { display: grid; gap: .7rem; }
+.ob .share-url { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .6rem; overflow-x: auto; }
+.ob .share-url code { font-size: .8rem; white-space: nowrap; }

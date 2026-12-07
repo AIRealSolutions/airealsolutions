@@ -1,4 +1,4 @@
-// Industry onboarding: every industry, its questions, its customer-portal defaults and its packages (with prices).
+// Industry onboarding and personal agentic services: every onboarding, its named agent, its questions, its customer-portal defaults and its packages (with prices).
 // This file is the single source of truth. The app reads it directly, and `scripts/onboarding-catalog-sql.mts`
 // turns the packages into the Factory database seed (docs/factory-industry-onboarding.sql), so prices in the wizard
 // and in the database always match. Keep it dependency-free (no imports): the SQL script runs it with plain Node.
@@ -54,8 +54,28 @@ export type PortalDefaults = {
   clientNoun: string; // "client", "patient", "homeowner"…
 };
 
+/** The named specialist who runs an onboarding and works in that field afterwards. */
+export type AgentPersona = {
+  name: string;
+  pronoun: "she" | "he";
+  title: string; // "Real estate specialist"
+  bio: string; // one or two sentences, in the third person
+  skills: string[];
+};
+
+/** Business onboardings improve the five business systems; personal services build a personal agentic tool. */
+export type Track = "business" | "personal";
+
 export type IndustryDef = {
   code: string; // factory_verticals.code
+  track: Track;
+  agent: AgentPersona;
+  /** Systems the Systems step asks about (codes from systems.ts). Defaults to the five business systems. */
+  systems?: string[];
+  /** Goals for this onboarding (defaults to the business goals in systems.ts). */
+  goals?: Option[];
+  /** Personal services list their own included packages instead of the business base. */
+  basePackages?: PackageDef[];
   name: string;
   short: string;
   icon: string;
@@ -71,7 +91,7 @@ export type IndustryDef = {
   portal: PortalDefaults;
   scheduling: { label: string; types: Option[] }; // what gets booked
   plan: { code: string; name: string; monthly_price_cents: number; included_credits: number };
-  base: Record<BaseCode, { summary: string; details: string[] }>;
+  base?: Record<BaseCode, { summary: string; details: string[] }>;
   industryAddons: PackageDef[];
   /** Words in a website or profile that point to this industry (used by the discovery agent's fallback). */
   signals: string[];
@@ -148,6 +168,12 @@ export const USAGE_TIERS: PackageDef[] = [
   { code: "usage_heavy", kind: "usage", name: "AI usage: Heavy", summary: "For multi-location teams running several agents.", details: ["40,000 extra AI credits a month"], addon_code: null, agent_codes: [], monthly_price_cents: 24900, setup_credits: 0, monthly_credits: 40000, needs_approval: false, sort_order: 330 },
 ];
 
+/** Personal services: two household-sized usage tiers. */
+export const PERSONAL_USAGE: PackageDef[] = [
+  { ...USAGE_TIERS[0], summary: "For a busy household using several tools.", details: ["5,000 extra AI credits a month"] },
+  { ...USAGE_TIERS[1], summary: "For a whole family with several add-ons running daily.", details: ["15,000 extra AI credits a month"] },
+];
+
 const ind = (
   code: string, name: string, summary: string, details: string[], price: number, setup: number, monthly: number, order: number,
   opts: { approval?: boolean; agents?: string[] } = {},
@@ -164,9 +190,24 @@ const COMMON_REQUESTS = [o("question", "Ask a question"), o("callback", "Request
 // Industries
 // ---------------------------------------------------------------------------------------------------------------
 
+/** An included package of a personal service (kind base, no monthly fee beyond the plan). */
+function pb(code: string, name: string, addon: string, summary: string, details: string[], order: number): PackageDef {
+  return { code, kind: "base", name, summary, details, addon_code: addon, agent_codes: ["developer", "automation"], monthly_price_cents: 0, setup_credits: 2500, monthly_credits: 150, needs_approval: false, sort_order: order };
+}
+
+/** Basic add-ons offered with every personal service. */
+export const PERSONAL_ADDONS: PackageDef[] = [
+  { code: "family_sharing", kind: "addon", name: "Family sharing", summary: "Add up to five family members with their own sign-in and what you choose to share.", details: ["Up to 5 members", "Per-person permissions", "Shared requests and updates"], addon_code: "family_sharing", agent_codes: ["developer"], monthly_price_cents: 900, setup_credits: 1000, monthly_credits: 100, needs_approval: false, sort_order: 110 },
+  { code: "text_alerts", kind: "addon", name: "Text alerts", summary: "Reminders, alerts and quick replies by text message.", details: ["Two-way texting", "Quiet hours", "Opt out anytime"], addon_code: "sms_messaging", agent_codes: ["automation"], monthly_price_cents: 900, setup_credits: 1000, monthly_credits: 200, needs_approval: false, sort_order: 120 },
+  { code: "voice_assistant", kind: "addon", name: "Phone & voice assistant", summary: "Talk to your agent by phone: ask questions, add things and hear updates.", details: ["Your own number", "Works on any phone", "Great for seniors"], addon_code: "ai_receptionist", agent_codes: ["automation"], monthly_price_cents: 1900, setup_credits: 3000, monthly_credits: 800, needs_approval: false, sort_order: 130 },
+  { code: "priority_support", kind: "addon", name: "Priority human support", summary: "A real person from AI Real Solutions when you need help, within one business day.", details: ["Help by phone or email", "Setup assistance", "Quarterly check-in"], addon_code: "priority_support", agent_codes: [], monthly_price_cents: 1900, setup_credits: 0, monthly_credits: 0, needs_approval: false, sort_order: 140 },
+];
+
 export const INDUSTRIES: IndustryDef[] = [
   {
     code: "real_estate",
+    track: "business",
+    agent: {name: "Vesta", pronoun: "she", title: "Real estate specialist", bio: "Vesta knows the rhythm of a real estate business: speed-to-lead, showings, contract deadlines and the referrals that come from happy past clients. She also knows HUD and government-owned listings, and the Fair Housing rules every word must follow.", skills: ["Lead follow-up", "Showings & open houses", "Contract-to-close deadlines", "Listing marketing", "HUD & REO listings"]},
     name: "Real Estate",
     short: "Real estate",
     icon: "🏡",
@@ -245,6 +286,8 @@ export const INDUSTRIES: IndustryDef[] = [
   },
   {
     code: "financial_advising",
+    track: "business",
+    agent: {name: "Moneta", pronoun: "she", title: "Financial advising specialist", bio: "Moneta builds advisor practices around trust: prepared reviews, paperless onboarding, seminars that fill, and SEC/FINRA record-keeping built in from day one.", skills: ["Client reviews", "Prospect nurture", "Compliance archiving", "Seminars & events", "Paperless onboarding"]},
     name: "Financial Advising",
     short: "Financial advising",
     icon: "📈",
@@ -318,6 +361,8 @@ export const INDUSTRIES: IndustryDef[] = [
   },
   {
     code: "health_care",
+    track: "business",
+    agent: {name: "Salus", pronoun: "she", title: "Health care specialist", bio: "Salus designs practices that run on time: online booking, digital intake, fewer no-shows and a front desk that isn't chained to the phone, with HIPAA practices in everything she builds.", skills: ["Patient scheduling", "Digital intake", "No-show reduction", "Recalls", "Telehealth"]},
     name: "Health Care",
     short: "Health care",
     icon: "🩺",
@@ -393,6 +438,8 @@ export const INDUSTRIES: IndustryDef[] = [
   },
   {
     code: "home_repair",
+    track: "business",
+    agent: {name: "Vulcan", pronoun: "he", title: "Home services specialist", bio: "Vulcan builds for the trades: booked jobs, dispatch boards, quotes customers approve on the spot, maintenance memberships and payment before the truck leaves the driveway.", skills: ["Dispatch & routing", "Instant quotes", "After-hours calls", "Maintenance plans", "Get paid on site"]},
     name: "Home Repair Services",
     short: "Home repair",
     icon: "🔧",
@@ -463,6 +510,8 @@ export const INDUSTRIES: IndustryDef[] = [
   },
   {
     code: "construction",
+    track: "business",
+    agent: {name: "Vitruvius", pronoun: "he", title: "Construction specialist", bio: "Vitruvius thinks like a builder: bids with follow-up, signed change orders, daily logs that become client updates, subcontractor paperwork and draws that get funded on time.", skills: ["Bid management", "Change orders", "Daily logs & client updates", "Subcontractor compliance", "Draws & progress billing"]},
     name: "Construction",
     short: "Construction",
     icon: "🏗️",
@@ -532,6 +581,8 @@ export const INDUSTRIES: IndustryDef[] = [
   },
   {
     code: "general",
+    track: "business",
+    agent: {name: "Felix", pronoun: "he", title: "Small business specialist", bio: "Felix sets up any service business with a customer portal, online booking, a real CRM, steady marketing and clean books, and scopes anything special you want built.", skills: ["Customer portal", "Booking", "CRM & follow-up", "Marketing", "Custom features"]},
     name: "General Business",
     short: "Any business",
     icon: "✨",
@@ -580,6 +631,483 @@ export const INDUSTRIES: IndustryDef[] = [
     ],
     signals: [],
   },
+  // -------------------------------------------------------------------------------------------------------------
+  // Personal agentic services: tools for a person or a family, built by the same Factory.
+  // -------------------------------------------------------------------------------------------------------------
+  {
+    code: "privacy_tools",
+    track: "personal",
+    agent: { name: "Janus", pronoun: "he", title: "Privacy specialist", bio: "Janus guards the doors to your digital life: he finds where your personal information is exposed, gets it removed, watches for breaches and scams, and makes every device in the house safer — without ever asking for your passwords.", skills: ["Data broker removal", "Breach alerts", "Scam call & text defense", "Device hardening", "Family safety"] },
+    systems: ["privacy", "inbox"],
+    goals: [o("peace_of_mind", "Peace of mind"), o("privacy", "Get my information offline"), o("no_scams", "Stop scam calls and texts"), o("safe_family", "Keep my family safe online"), o("organized", "Get my accounts organized")],
+    name: "Privacy Tools",
+    short: "Privacy",
+    icon: "🛡️",
+    industry_label: "Personal privacy",
+    tagline: "Get your personal information offline and keep it that way.",
+    color: "#1f2a44",
+    accent: "#10b981",
+    who: "Individuals, families, seniors, public figures and anyone tired of spam, scams and people-search sites",
+    pains: [
+      "Your address and phone number are on people-search sites",
+      "Scam calls and texts every day",
+      "You've been in data breaches and don't know what to change",
+      "The same password on too many accounts",
+      "Kids and parents online without guardrails",
+      "Smart devices and cameras you never set up securely",
+    ],
+    focus: ["Data broker removal", "Breach monitoring", "Scam defense", "Accounts & passwords", "Devices & home network"],
+    compliance: [
+      "We never ask for, see or store your passwords; account changes are done by you, step by step.",
+      "Removal requests are sent in your name only after you approve them.",
+      "Your information is private to your account and deleted on request.",
+    ],
+    questions: [
+      { key: "protect", label: "Who are we protecting?", type: "chips", options: [o("me", "Me"), o("spouse", "My spouse or partner"), o("kids", "My kids"), o("parents", "My parents"), o("household", "Everyone in the house")] },
+      { key: "concerns", label: "What worries you most?", type: "chips", options: [o("brokers", "People-search & data broker sites"), o("breaches", "Data breaches & passwords"), o("scams", "Scam calls, texts and emails"), o("identity", "Identity theft"), o("kids_online", "Kids online"), o("devices", "Smart home & cameras"), o("social", "Social media exposure"), o("location", "Location tracking")] },
+      { key: "devices", label: "Devices in the household", type: "chips", options: [o("iphone", "iPhone / iPad"), o("android", "Android"), o("windows", "Windows PC"), o("mac", "Mac"), o("smart_tv", "Smart TVs"), o("speakers", "Smart speakers"), o("cameras", "Home cameras / doorbell"), o("router", "Wi-Fi router")] },
+      { key: "already", label: "What do you already use?", type: "chips", options: [o("password_manager", "A password manager"), o("two_factor", "Two-step sign-in"), o("credit_freeze", "Credit freeze"), o("vpn", "A VPN"), o("none", "None of these")] },
+      { key: "exposure", label: "Anything specific we should know?", hint: "(optional)", type: "textarea", placeholder: "I'm a real estate agent, so my phone number is public; my mother keeps getting gift-card scam calls…" },
+    ],
+    portal: {
+      clientNoun: "family member",
+      scheduleNoun: "privacy check-up",
+      requestTypes: [o("removal", "Remove my information from a site"), o("check_message", "Is this message a scam?"), o("account_help", "Help securing an account"), o("device_setup", "Set up a device safely"), ...COMMON_REQUESTS],
+      features: [o("privacy_score", "Privacy score"), o("removal_tracker", "Removal tracker"), o("breach_alerts", "Breach alerts"), o("device_checklist", "Device checklist"), o("family_accounts", "Family members")],
+      defaultRequests: ["removal", "check_message", "account_help", "question"],
+      defaultFeatures: ["privacy_score", "removal_tracker", "breach_alerts", "device_checklist"],
+    },
+    scheduling: { label: "What would you book?", types: [o("checkup", "Privacy check-ups"), o("device_session", "Device setup sessions"), o("family_training", "Family safety training")] },
+    plan: { code: "privacy_tools_base", name: "Privacy Base", monthly_price_cents: 2900, included_credits: 3000 },
+    basePackages: [
+      pb("pv_portal", "Privacy portal", "personal_portal", "Your privacy score, requests, alerts and family members in one private place.", ["Privacy score and to-do list", "Ask \"is this a scam?\" anytime", "Family members you invite"], 1),
+      pb("pv_broker_removal", "Data broker scan & removal", "privacy_scan", "Finds your listings on people-search and data broker sites and sends removal requests you approve.", ["Scan of the major people-search sites", "Removal requests and follow-ups", "Re-scan every quarter"], 2),
+      pb("pv_breach_watch", "Breach watch", "privacy_scan", "Alerts when your email or phone shows up in a new breach, with exactly what to change.", ["Breach alerts", "Step-by-step fixes", "Password and two-step sign-in checklist"], 3),
+      pb("pv_device_hardening", "Device & home network check-up", "privacy_scan", "Plain-English checklists to lock down phones, computers, cameras and Wi-Fi.", ["Checklists per device", "Router and camera settings", "Kids' device controls"], 4),
+    ],
+    industryAddons: [
+      ind("pv_scam_shield", "Scam call & text shield", "Screens suspicious calls and texts, explains scams in plain words and blocks repeat offenders.", ["Scam explanations", "Block lists", "Weekly scam report for the family"], 900, 2000, 300, 210, { agents: ["automation"] }),
+      ind("pv_identity_guard", "Identity guard", "Credit freezes walked through, identity-theft alerts and a recovery plan if something happens.", ["Credit freeze helper", "Identity alerts", "Recovery checklist and letters"], 1500, 2500, 300, 220),
+      ind("pv_kids_safety", "Kids online safety", "Age-appropriate settings, app reviews and a weekly summary for parents.", ["Setup per child and device", "App and game reviews", "Weekly parent summary"], 900, 2000, 200, 230),
+      ind("pv_public_figure", "Public figure protection", "Extra monitoring for agents, officials and business owners whose contact details are public.", ["Home address removal priority", "Doxxing watch", "Social media exposure review"], 2900, 3000, 600, 240, { approval: true }),
+    ],
+    signals: ["privacy", "identity theft", "data broker", "scam"],
+  },
+  {
+    code: "scheduling_tools",
+    track: "personal",
+    agent: { name: "Aurora", pronoun: "she", title: "Scheduling specialist", bio: "Aurora starts every day with you: one calendar for everything, a morning plan, reminders that actually arrive, and a booking link that ends the back-and-forth. She handles the family's schedule as easily as yours.", skills: ["One calendar for everything", "Morning plan", "Booking links", "Family schedules", "Reminders"] },
+    systems: ["calendar", "inbox"],
+    goals: [o("save_time", "Save time every week"), o("organized", "Stay organized"), o("less_stress", "Less stress"), o("family_sync", "Keep the family in sync"), o("no_missed", "Never miss an appointment")],
+    name: "Scheduling Tools",
+    short: "Scheduling",
+    icon: "🗓️",
+    industry_label: "Personal scheduling",
+    tagline: "One calendar, a plan every morning, and no more back-and-forth.",
+    color: "#7c2d12",
+    accent: "#f59e0b",
+    who: "Busy professionals, parents, caregivers, volunteers and side-business owners",
+    pains: [
+      "Work, family and personal plans in different calendars",
+      "Booking a meeting takes six emails",
+      "Kids' practices and carpools change every week",
+      "Appointments forgotten until it's too late",
+      "No time to plan the week",
+      "Last-minute changes nobody hears about",
+    ],
+    focus: ["One shared calendar", "Daily and weekly planning", "Booking links", "Family coordination", "Reminders"],
+    compliance: ["Calendars are connected with official sign-in, never your password.", "Aurora suggests changes; nothing is moved or sent without your approval unless you turn it on."],
+    questions: [
+      { key: "whose", label: "Whose schedule are we organizing?", type: "choice", options: [o("me", "Just me"), o("couple", "Me and my partner"), o("family", "The whole family"), o("team", "Me and a small team")] },
+      { key: "calendars", label: "Calendars you use now", type: "chips", options: [o("google", "Google Calendar"), o("outlook", "Outlook / Microsoft 365"), o("apple", "Apple iCloud"), o("paper", "Paper planner"), o("school_work", "School or work portals")] },
+      { key: "week", label: "What fills your week?", type: "chips", options: [o("meetings", "Work meetings"), o("kids", "Kids' activities"), o("appointments", "Appointments"), o("caregiving", "Caregiving"), o("volunteering", "Volunteering & church"), o("side_business", "A side business"), o("fitness", "Fitness & health")] },
+      { key: "pain", label: "What goes wrong most?", type: "chips", options: [o("double_booked", "Double-booking"), o("forgetting", "Forgetting things"), o("back_and_forth", "Back-and-forth to book"), o("no_plan", "No time to plan"), o("changes", "Last-minute changes")] },
+      { key: "style", label: "How would you like to plan?", type: "choice", options: [o("morning", "A morning brief"), o("weekly", "A Sunday weekly plan"), o("reminders", "Just reminders")] },
+    ],
+    portal: {
+      clientNoun: "family member",
+      scheduleNoun: "event",
+      requestTypes: [o("add_event", "Add something to the calendar"), o("ride", "Ask for a ride"), o("change_plan", "Change a plan"), o("book_time", "Book time with me"), ...COMMON_REQUESTS],
+      features: [o("family_calendar", "Shared family calendar"), o("todos", "Chores & to-dos"), o("carpool", "Carpool board"), o("booking_link", "Personal booking link"), o("weekly_plan", "Weekly plan")],
+      defaultRequests: ["add_event", "change_plan", "book_time", "question"],
+      defaultFeatures: ["family_calendar", "todos", "booking_link", "weekly_plan"],
+    },
+    scheduling: { label: "What do people book with you?", types: [o("meeting", "Meetings"), o("call", "Calls"), o("appointment", "Personal appointments"), o("family", "Family events")] },
+    plan: { code: "scheduling_tools_base", name: "Scheduling Base", monthly_price_cents: 1900, included_credits: 2500 },
+    basePackages: [
+      pb("sc_portal", "Household hub", "personal_portal", "Your calendar, requests and to-dos in one place your family can use.", ["Requests from family members", "Shared to-dos", "Works on any phone"], 1),
+      pb("sc_one_calendar", "One calendar", "personal_scheduler", "Every calendar merged into one view with conflict warnings.", ["Google, Outlook and iCloud", "Conflict warnings", "Color by person"], 2),
+      pb("sc_booking_link", "Booking link", "personal_scheduler", "A link people use to book time with you within your rules.", ["Your hours and buffers", "Meeting types", "Automatic reminders"], 3),
+      pb("sc_daily_plan", "Morning plan", "personal_scheduler", "A short plan each morning: today's schedule, priorities and what to prepare.", ["Morning email or text", "Weekly preview", "Reminders that reach you"], 4),
+    ],
+    industryAddons: [
+      ind("sc_family_coordinator", "Family coordinator", "Practices, carpools and school events gathered from emails and portals, with who-drives-when.", ["Reads school and team emails you forward", "Carpool rotation", "Alerts when plans change"], 900, 2000, 400, 210, { agents: ["automation"] }),
+      ind("sc_meeting_agent", "Meeting scheduler agent", "Handles the back-and-forth by email to find a time, books it and sends the invite.", ["Replies on your behalf after approval", "Respects your focus time", "Confirms and reminds"], 1500, 2500, 800, 220, { approval: true, agents: ["automation"] }),
+      ind("sc_focus_planner", "Focus & habits planner", "Protects focus time and builds habits into your week.", ["Focus blocks", "Habit tracking", "Weekly review"], 700, 1500, 200, 230),
+      ind("sc_travel_planner", "Trip planner", "Flights, hotels and plans from confirmation emails into one itinerary.", ["Itinerary from emails", "Check-in reminders", "Shared with family"], 700, 1500, 300, 240),
+    ],
+    signals: ["calendar", "scheduling", "appointments"],
+  },
+  {
+    code: "elder_care",
+    track: "personal",
+    agent: { name: "Pia", pronoun: "she", title: "Family care specialist", bio: "Pia helps families care for the people who cared for them: one calendar for appointments and visits, medications on time, everyone in the family kept up to date, and records in one place when they're needed most.", skills: ["Care calendar", "Medication reminders", "Family updates", "Records & documents", "Daily check-ins"] },
+    systems: ["care", "calendar", "inbox"],
+    goals: [o("peace_of_mind", "Peace of mind"), o("family_informed", "Keep the family informed"), o("share_load", "Share the load fairly"), o("never_miss", "Never miss a medication or appointment"), o("records", "Records in one place")],
+    name: "Elderly Family Care",
+    short: "Family care",
+    icon: "🤝",
+    industry_label: "Elderly family care",
+    tagline: "Care for Mom and Dad together, with everyone on the same page.",
+    color: "#4c1d95",
+    accent: "#ec4899",
+    who: "Adult children, spouses and families caring for an aging parent or relative, nearby or long-distance",
+    pains: [
+      "One person carries all the caregiving",
+      "Medication schedules on sticky notes",
+      "Siblings out of the loop until something goes wrong",
+      "Doctor visits, rides and refills to juggle",
+      "Insurance, POA and records scattered across drawers",
+      "Worry about Mom being alone all day",
+    ],
+    focus: ["Care calendar & visits", "Medications", "Family communication", "Records & documents", "Daily check-ins"],
+    compliance: [
+      "Pia is not a medical provider: anything urgent goes to 911 or the doctor, and she says so.",
+      "Health information is treated with HIPAA-level care: encrypted, private, and shared only with family you invite.",
+      "Each family member sees only what the care lead shares with them.",
+    ],
+    questions: [
+      { key: "caringFor", label: "Who are you caring for?", type: "choice", options: [o("parent", "A parent"), o("both_parents", "Both parents"), o("spouse", "My spouse"), o("grandparent", "A grandparent"), o("other", "Another relative or friend")] },
+      { key: "living", label: "Where do they live?", type: "choice", options: [o("alone", "At home, alone"), o("with_family", "With family"), o("assisted", "Assisted living"), o("nursing", "Nursing home"), o("moving", "Moving soon")] },
+      { key: "needs", label: "What help do they need?", type: "chips", options: [o("medications", "Medications"), o("appointments", "Doctor appointments"), o("transportation", "Rides"), o("meals", "Meals"), o("bills", "Bills & mail"), o("checkins", "Daily check-ins"), o("memory", "Memory care"), o("home", "Home repairs & safety")] },
+      { key: "careTeam", label: "Who helps today?", type: "chips", options: [o("siblings", "Siblings"), o("spouse", "Spouse"), o("paid", "Paid caregivers"), o("home_health", "Home health"), o("neighbors", "Neighbors"), o("church", "Church or community")] },
+      { key: "distance", label: "How far away is the main caregiver?", type: "choice", options: [o("same_house", "Same house"), o("nearby", "Nearby"), o("long_distance", "Long distance")] },
+      { key: "records", label: "Which records do you need in one place?", type: "chips", options: [o("med_list", "Medication list"), o("doctors", "Doctors & pharmacies"), o("insurance", "Insurance & Medicare"), o("legal", "POA & legal papers"), o("directive", "Advance directive"), o("contacts", "Emergency contacts")] },
+    ],
+    portal: {
+      clientNoun: "family member",
+      scheduleNoun: "visit",
+      requestTypes: [o("cover_visit", "Cover a visit or shift"), o("ride", "Ride to an appointment"), o("med_question", "Medication question"), o("supplies", "Supplies or groceries"), o("update", "Ask for an update"), ...COMMON_REQUESTS],
+      features: [o("care_calendar", "Care calendar"), o("med_list", "Medication list & reminders"), o("care_notes", "Care notes"), o("expenses", "Shared expenses"), o("vault", "Document vault"), o("emergency", "Emergency info card")],
+      defaultRequests: ["cover_visit", "ride", "med_question", "update"],
+      defaultFeatures: ["care_calendar", "med_list", "care_notes", "vault", "emergency"],
+    },
+    scheduling: { label: "What gets scheduled?", types: [o("doctor", "Doctor appointments"), o("visit", "Family visits"), o("caregiver", "Caregiver shifts"), o("therapy", "Therapy & rehab"), o("ride", "Rides")] },
+    plan: { code: "elder_care_base", name: "Family Care Base", monthly_price_cents: 4900, included_credits: 5000 },
+    basePackages: [
+      pb("ec_portal", "Family care portal", "family_care_hub", "Everyone who helps sees the calendar, notes and requests — only what you share.", ["Invite siblings and caregivers", "Requests and updates", "Private by default"], 1),
+      pb("ec_care_calendar", "Care calendar", "family_care_hub", "Appointments, visits, rides and shifts with reminders and who's covering.", ["Shift sign-up", "Ride assignments", "Reminders by text or email"], 2),
+      pb("ec_medications", "Medication tracker", "family_care_hub", "The medication list, schedules, refills and reminders in one place.", ["Medication list for doctors", "Refill reminders", "Missed-dose alerts to family"], 3),
+      pb("ec_records", "Records vault", "family_care_hub", "Insurance, Medicare, POA, directives and contacts stored securely and ready to share.", ["Encrypted documents", "Emergency info card", "Share with a doctor or hospital"], 4),
+    ],
+    industryAddons: [
+      ind("ec_checkin_calls", "Daily check-in calls", "A friendly AI phone check-in each day; family is alerted if something seems wrong or there's no answer.", ["Daily call at a set time", "Medication reminder on the call", "Escalation to family"], 2900, 3000, 1200, 210, { approval: true, agents: ["automation"] }),
+      ind("ec_bills_mail", "Bills & mail helper", "Bills, statements and important mail logged and flagged so nothing is missed or paid twice.", ["Bill calendar", "Scam mail warnings", "Shared with the bill-payer"], 1500, 2500, 400, 220, { agents: ["accounting"] }),
+      ind("ec_caregiver_pay", "Caregiver scheduling & pay", "Schedule paid caregivers, track hours and split costs among siblings.", ["Hours and timesheets", "Cost split among family", "Year-end summary for taxes"], 1900, 3000, 300, 230, { agents: ["accounting"] }),
+      ind("ec_benefits_finder", "Benefits finder", "Checks Medicare, Medicaid, VA and local programs your loved one may qualify for.", ["Benefit checklist", "Application reminders", "Local NC resources"], 900, 2000, 300, 240),
+      ind("ec_family_updates", "Weekly family update", "A short weekly summary for the whole family: visits, health notes and what's needed.", ["Written from care notes", "Sent to everyone you choose", "Asks for volunteers"], 700, 1500, 300, 250, { agents: ["content"] }),
+    ],
+    signals: ["caregiver", "elder care", "aging parent", "senior care"],
+  },
+  {
+    code: "news_tools",
+    track: "personal",
+    agent: { name: "Mercury", pronoun: "he", title: "News specialist", bio: "Mercury brings you the news that matters to you and only that: a daily briefing from sources you trust, alerts when a story you follow moves, and the bills in Raleigh and Washington that affect you — always with links, and opinion labeled as opinion.", skills: ["Daily briefing", "Topic alerts", "Bill tracking", "Balanced sources", "Audio briefings"] },
+    systems: ["news", "inbox"],
+    goals: [o("informed", "Stay informed in less time"), o("less_noise", "Less noise and doom-scrolling"), o("local", "Know what's happening locally"), o("balanced", "See every side"), o("act", "Know when to act or speak up")],
+    name: "News Tools",
+    short: "News",
+    icon: "📰",
+    industry_label: "Personal news",
+    tagline: "Your news, your sources, in ten minutes a day.",
+    color: "#0c4a6e",
+    accent: "#ef4444",
+    who: "Busy readers, voters, civic groups, investors and professionals who need to keep up without the noise",
+    pains: [
+      "An hour of scrolling to find the three stories that matter",
+      "Local news is hard to find",
+      "Bills that affect you pass before you hear about them",
+      "Headlines that don't match the story",
+      "Too many newsletters",
+      "No time to compare viewpoints",
+    ],
+    focus: ["Daily briefing", "Topics & story tracking", "Local and state government", "Balanced sources", "Your format"],
+    compliance: [
+      "Every summary links to its source; opinion is labeled as opinion.",
+      "Short summaries with links, respecting publishers' copyright and paywalls.",
+      "Mercury never decides for you how to vote or what to think.",
+    ],
+    questions: [
+      { key: "topics", label: "What do you want to follow?", type: "chips", options: [o("local", "Local news"), o("nc_politics", "NC politics & the General Assembly"), o("national", "National politics"), o("business", "Business & markets"), o("real_estate", "Real estate market"), o("tech_ai", "Technology & AI"), o("sports", "Sports"), o("faith", "Faith & community"), o("weather", "Weather & alerts")] },
+      { key: "area", label: "Your town or county", type: "text", placeholder: "Wilmington / New Hanover County" },
+      { key: "sources", label: "Sources you trust", hint: "(optional)", type: "textarea", placeholder: "WRAL, the Wilmington StarNews, AP, NC Newsline…" },
+      { key: "format", label: "How should it reach you?", type: "choice", options: [o("email", "Morning email"), o("text", "Text alerts"), o("audio", "Audio briefing"), o("dashboard", "A web dashboard")] },
+      { key: "frequency", label: "How often?", type: "choice", options: [o("daily", "Daily"), o("twice", "Morning and evening"), o("weekly", "Weekly"), o("breaking", "Only when it matters")] },
+      { key: "balance", label: "How should we handle viewpoints?", type: "choice", options: [o("both_sides", "Show multiple viewpoints side by side"), o("facts", "Just the facts"), o("my_sources", "Only my trusted sources")] },
+    ],
+    portal: {
+      clientNoun: "reader",
+      scheduleNoun: "briefing",
+      requestTypes: [o("add_topic", "Follow a new topic"), o("follow_story", "Follow a story"), o("explain", "Explain a story to me"), o("share", "Share with my group"), ...COMMON_REQUESTS],
+      features: [o("saved", "Saved stories"), o("alerts", "Topic alerts"), o("bill_watch", "Bill watch"), o("history", "Reading history"), o("group", "Group briefing")],
+      defaultRequests: ["add_topic", "follow_story", "explain", "question"],
+      defaultFeatures: ["saved", "alerts", "history"],
+    },
+    scheduling: { label: "When should briefings arrive?", types: [o("morning", "Morning"), o("midday", "Midday"), o("evening", "Evening")] },
+    plan: { code: "news_tools_base", name: "News Base", monthly_price_cents: 1500, included_credits: 2500 },
+    basePackages: [
+      pb("nw_portal", "News dashboard", "personal_portal", "Your briefings, saved stories, topics and alerts in one place.", ["Topics you control", "Saved stories", "Ask about any story"], 1),
+      pb("nw_briefing", "Daily briefing", "news_briefing", "The stories that matter to you, summarized with links, when you want them.", ["Email, text or web", "Sources linked", "Opinion labeled"], 2),
+      pb("nw_topic_watch", "Topic & story alerts", "news_briefing", "Alerts when a topic or story you follow has news.", ["Follow stories", "Quiet hours", "Breaking-only mode"], 3),
+    ],
+    industryAddons: [
+      ind("nw_bill_tracker", "Legislation tracker", "Follows bills in the NC General Assembly and Congress on your topics, with plain-English summaries and votes.", ["Bill status alerts", "How your legislators voted", "Committee and hearing dates"], 900, 2500, 500, 210, { agents: ["automation", "content"] }),
+      ind("nw_audio_briefing", "Audio briefing", "Your briefing read aloud as a short private podcast.", ["5–10 minute episodes", "Any podcast app", "Daily or weekly"], 700, 1500, 600, 220, { agents: ["content"] }),
+      ind("nw_compare_views", "Compare viewpoints", "Big stories shown from several outlets side by side, with what each emphasizes.", ["Side-by-side coverage", "Claims and sources", "Neutral summary"], 500, 1500, 400, 230),
+      ind("nw_group_briefing", "Group briefing", "Publish a briefing to a group, club or newsletter list you run.", ["Email to your list", "Your intro and notes", "Approval before sending"], 1900, 3000, 800, 240, { approval: true, agents: ["content", "marketing"] }),
+    ],
+    signals: ["news", "newsletter", "briefing"],
+  },
+  {
+    code: "email_management",
+    track: "personal",
+    agent: { name: "Iris", pronoun: "she", title: "Email specialist", bio: "Iris gets your inbox back under control: the important mail on top, the noise sorted or gone, replies drafted in your voice, and nothing that needs an answer forgotten. She signs in the official way and never sends without your say-so.", skills: ["Inbox triage", "Daily digest", "Reply drafts", "Unsubscribe cleanup", "Follow-up reminders"] },
+    systems: ["inbox", "calendar"],
+    goals: [o("save_time", "Save time every day"), o("inbox_zero", "A manageable inbox"), o("never_miss", "Never miss what matters"), o("faster_replies", "Reply faster"), o("less_stress", "Less stress")],
+    name: "Email Management",
+    short: "Email",
+    icon: "📧",
+    industry_label: "Personal email management",
+    tagline: "The mail that matters on top. Everything else handled.",
+    color: "#134e4a",
+    accent: "#6366f1",
+    who: "Professionals, agents, owners and families drowning in email across several accounts",
+    pains: [
+      "Hundreds of emails a day across several accounts",
+      "Important messages buried under promotions",
+      "Replies you meant to send days ago",
+      "Newsletters you never signed up for",
+      "Receipts and bills impossible to find at tax time",
+      "Scam emails that look real",
+    ],
+    focus: ["Triage & labels", "Daily digest", "Reply drafting", "Cleanup & unsubscribe", "Follow-ups"],
+    compliance: [
+      "Iris connects through Google or Microsoft's official sign-in — never your password — and you can disconnect anytime.",
+      "Nothing is sent or deleted without your approval unless you turn on a rule for it.",
+      "Your email is processed for your account only and is never used to train AI models.",
+    ],
+    questions: [
+      { key: "accounts", label: "Which email accounts?", type: "chips", options: [o("gmail", "Gmail"), o("outlook", "Outlook / Microsoft 365"), o("icloud", "iCloud"), o("yahoo", "Yahoo"), o("work", "Work email"), o("domain", "My business domain")] },
+      { key: "volume", label: "Emails a day", type: "choice", options: [o("under_50", "Under 50"), o("50_150", "50–150"), o("150_400", "150–400"), o("400_plus", "400+")] },
+      { key: "clutter", label: "What clutters it?", type: "chips", options: [o("newsletters", "Newsletters"), o("promotions", "Promotions"), o("notifications", "App notifications"), o("cold_sales", "Cold sales pitches"), o("receipts", "Receipts"), o("school", "School & kids"), o("scams", "Scams & phishing")] },
+      { key: "matters", label: "What matters most?", type: "chips", options: [o("family", "Family"), o("clients", "Clients & customers"), o("bills", "Bills & accounts"), o("appointments", "Appointments"), o("team", "My team")] },
+      { key: "help", label: "What should Iris do?", type: "chips", options: [o("sort", "Sort & label"), o("drafts", "Draft replies"), o("unsubscribe", "Unsubscribe"), o("digest", "Daily digest"), o("follow_up", "Follow-up reminders"), o("attachments", "Find attachments & receipts")] },
+      { key: "autonomy", label: "How hands-on should she be?", type: "choice", options: [o("suggest", "Suggest only"), o("drafts", "Draft for my approval"), o("routine", "Handle routine items, ask about the rest")] },
+    ],
+    portal: {
+      clientNoun: "user",
+      scheduleNoun: "digest",
+      requestTypes: [o("find", "Find an email or attachment"), o("draft", "Draft a reply"), o("rule", "Add a rule"), o("unsubscribe", "Unsubscribe me"), ...COMMON_REQUESTS],
+      features: [o("digest", "Daily digest"), o("waiting", "Waiting-for-reply list"), o("rules", "My rules"), o("receipts", "Receipts & bills"), o("vip", "VIP senders")],
+      defaultRequests: ["find", "draft", "rule", "question"],
+      defaultFeatures: ["digest", "waiting", "rules", "vip"],
+    },
+    scheduling: { label: "When should Iris check in?", types: [o("morning", "Morning digest"), o("afternoon", "Afternoon digest"), o("weekly", "Weekly cleanup report")] },
+    plan: { code: "email_management_base", name: "Email Base", monthly_price_cents: 2900, included_credits: 4000 },
+    basePackages: [
+      pb("em_portal", "Email dashboard", "personal_portal", "Your digest, rules, VIPs and waiting-for-reply list in one place.", ["Daily digest", "Rules you control", "Ask Iris to find anything"], 1),
+      pb("em_triage", "Inbox triage", "inbox_manager", "Important mail on top; newsletters, promotions and notifications sorted automatically.", ["Labels and folders", "VIP senders", "Scam warnings"], 2),
+      pb("em_digest", "Daily digest", "inbox_manager", "One summary of what needs you today and what can wait.", ["Needs a reply", "Bills and deadlines", "Everything else in one line"], 3),
+      pb("em_cleanup", "Unsubscribe & cleanup", "inbox_manager", "Finds the senders you never read and unsubscribes with your OK.", ["Sender report", "One-tap unsubscribe", "Archive old clutter"], 4),
+    ],
+    industryAddons: [
+      ind("em_reply_agent", "Reply drafting agent", "Drafts replies in your voice for the mail that needs one, ready to approve and send.", ["Learns your tone", "Templates for common questions", "Approval before sending"], 1900, 2500, 1200, 210, { approval: true, agents: ["content", "automation"] }),
+      ind("em_follow_up", "Follow-up tracker", "Tracks emails waiting on a reply and nudges you or them.", ["Waiting-for list", "Gentle follow-up drafts", "Due-date reminders"], 700, 1500, 300, 220),
+      ind("em_receipts", "Receipts & bills organizer", "Receipts and bills pulled into a spreadsheet or your accounting, ready for tax time.", ["Monthly receipts report", "Bill due dates", "Export to spreadsheet or QuickBooks"], 900, 2000, 400, 230, { agents: ["accounting"] }),
+      ind("em_shared_inbox", "Shared family or team inbox", "One inbox for the household or a small team, with who's-handling-what.", ["Assign emails", "Shared notes", "No duplicate replies"], 1500, 3000, 500, 240),
+    ],
+    signals: ["email", "inbox"],
+  },
+  {
+    code: "travel_agent",
+    track: "personal",
+    agent: { name: "Marco", pronoun: "he", title: "Travel specialist", bio: "Marco plans trips the way a great travel agent would: he learns how you like to travel, finds flights and stays that fit your budget, builds the day-by-day itinerary, watches prices and keeps everyone on the trip in the loop. He books only with your approval, and he's there when a flight changes.", skills: ["Trip planning", "Flight & hotel search", "Price watch", "Itineraries", "Travel alerts"] },
+    systems: ["travel", "calendar", "inbox"],
+    goals: [o("save_money", "Spend less on travel"), o("save_time", "Less time planning"), o("better_trips", "Better trips"), o("no_surprises", "No surprises on the road"), o("group", "Easier group and family trips")],
+    name: "Travel Agent",
+    short: "Travel",
+    icon: "✈️",
+    industry_label: "Personal travel",
+    tagline: "Trips planned, prices watched, every detail in one place.",
+    color: "#075985",
+    accent: "#f59e0b",
+    who: "Families, retirees, frequent travelers, groups and anyone who'd rather travel than plan",
+    pains: [
+      "Hours comparing flights and hotels across a dozen sites",
+      "Prices that drop right after you book",
+      "Confirmations scattered across email",
+      "Group trips where nobody knows the plan",
+      "Delays and cancellations with no help",
+      "Points and miles you never use",
+    ],
+    focus: ["Trip planning", "Flights & stays", "Price watch", "Itinerary", "On-the-road help"],
+    compliance: [
+      "Marco never books, pays or changes a reservation without your approval.",
+      "Card numbers are entered only on the airline, hotel or booking site's own checkout — never stored by us.",
+      "Prices and availability are checked live; fare rules and cancellation terms are shown before you book.",
+    ],
+    questions: [
+      { key: "trips", label: "What kind of travel?", type: "chips", options: [o("family", "Family vacations"), o("beach", "Beach & lake"), o("cruise", "Cruises"), o("international", "International"), o("business", "Business travel"), o("weekend", "Weekend getaways"), o("group", "Group trips & reunions"), o("sports", "Sports & events")] },
+      { key: "home_airport", label: "Home airport(s)", type: "text", placeholder: "ILM, RDU, CLT" },
+      { key: "how_often", label: "How often do you travel?", type: "choice", options: [o("1_2", "1–2 trips a year"), o("3_6", "3–6 trips a year"), o("monthly", "About monthly"), o("weekly", "Most weeks")] },
+      { key: "style", label: "Your travel style", type: "choice", options: [o("budget", "Best price"), o("value", "Best value"), o("comfort", "Comfort first"), o("luxury", "Luxury")] },
+      { key: "loyalty", label: "Loyalty programs", hint: "(optional)", type: "textarea", placeholder: "American AAdvantage, Marriott Bonvoy, Chase Sapphire points…" },
+      { key: "help", label: "What should Marco do?", type: "chips", options: [o("plan", "Plan whole trips"), o("search", "Find flights & stays"), o("price_watch", "Watch prices"), o("itinerary", "Build itineraries"), o("points", "Use my points"), o("disruptions", "Help with delays & cancellations")] },
+    ],
+    portal: {
+      clientNoun: "traveler",
+      scheduleNoun: "trip",
+      requestTypes: [o("plan_trip", "Plan a trip"), o("find_flight", "Find a flight"), o("find_stay", "Find a place to stay"), o("change", "Change a booking"), ...COMMON_REQUESTS],
+      features: [o("itineraries", "Trip itineraries"), o("price_alerts", "Price alerts"), o("documents", "Passports & documents"), o("points", "Points & miles"), o("shared", "Shared with travelers")],
+      defaultRequests: ["plan_trip", "find_flight", "find_stay", "question"],
+      defaultFeatures: ["itineraries", "price_alerts", "documents"],
+    },
+    scheduling: { label: "When should Marco check in?", types: [o("before_trip", "A week before each trip"), o("day_before", "The day before"), o("price_drops", "Whenever prices drop")] },
+    plan: { code: "travel_agent_base", name: "Travel Base", monthly_price_cents: 1900, included_credits: 3000 },
+    basePackages: [
+      pb("tr_portal", "Trip hub", "personal_portal", "Every trip, confirmation and document in one place, shared with whoever's going.", ["Upcoming and past trips", "Documents and confirmations", "Ask Marco anything"], 1),
+      pb("tr_planner", "Trip planner", "trip_planner", "Tell Marco where and when; get options for flights, stays and a day-by-day plan.", ["Options that fit your budget", "Day-by-day itinerary", "Approve before booking"], 2),
+      pb("tr_price_watch", "Price watch", "trip_planner", "Watches fares and rates for trips you're planning or already booked.", ["Fare drop alerts", "Rebook-and-save tips", "Best time to book"], 3),
+      pb("tr_itinerary", "Itinerary from email", "trip_planner", "Confirmations pulled from your inbox into one itinerary with reminders.", ["Flights, hotels, cars and tickets", "Check-in reminders", "Calendar sync"], 4),
+    ],
+    industryAddons: [
+      ind("tr_disruption_help", "Delay & cancellation help", "When a flight changes, Marco finds the rebooking options and drafts compensation claims.", ["Live flight alerts", "Rebooking options", "Refund and compensation claims"], 900, 2000, 600, 210, { agents: ["automation"] }),
+      ind("tr_points_optimizer", "Points & miles optimizer", "Finds the best use of your points and miles and when to pay cash instead.", ["Balances in one place", "Award availability search", "Expiration alerts"], 900, 2000, 500, 220),
+      ind("tr_group_trips", "Group trip coordinator", "Polls, budgets, shared itineraries and who-owes-what for reunions, teams and family trips.", ["Date and destination polls", "Cost split", "Shared itinerary"], 1500, 2500, 500, 230),
+      ind("tr_concierge", "Booking concierge", "Marco books flights, stays, cars and tickets for you once you approve each one.", ["Books on your approval", "Seat and room preferences", "Special requests handled"], 2900, 3000, 1200, 240, { approval: true, agents: ["automation"] }),
+    ],
+    signals: ["travel", "vacation", "trip", "flight"],
+  },
+  {
+    code: "stock_agent",
+    track: "personal",
+    agent: { name: "Fortuna", pronoun: "she", title: "Stock research specialist", bio: "Fortuna keeps an eye on the market for you: your watchlist and portfolio in one view, plain-English research on any company, alerts when something you own moves or reports, and a weekly recap. She explains and informs — she isn't a financial advisor, and she never trades for you.", skills: ["Watchlists & alerts", "Company research", "Earnings recaps", "Portfolio view", "Plain-English explanations"] },
+    systems: ["investing", "news"],
+    goals: [o("informed", "Understand what I own"), o("save_time", "Less time following the market"), o("alerts", "Know when something moves"), o("learn", "Learn to invest better"), o("organized", "All my accounts in one view")],
+    name: "Stock Agent",
+    short: "Stocks",
+    icon: "📈",
+    industry_label: "Personal investing research",
+    tagline: "Your watchlist, your portfolio and the news that moves them — explained.",
+    color: "#14532d",
+    accent: "#22c55e",
+    who: "Self-directed investors, retirees watching their accounts, investment clubs and anyone learning the market",
+    pains: [
+      "Accounts at several brokerages and no single view",
+      "Earnings and news you hear about after the stock moves",
+      "Research reports full of jargon",
+      "Too many apps, alerts and opinions",
+      "No idea how your portfolio is really allocated",
+      "Dividends and tax lots hard to track",
+    ],
+    focus: ["Watchlists & alerts", "Company research", "Portfolio overview", "Earnings & news", "Learning"],
+    compliance: [
+      "Fortuna provides research and education, not personalized investment advice; she never tells you to buy or sell.",
+      "She never places trades. Brokerage connections are read-only, through the brokerage's official sign-in.",
+      "Data and prices come from named sources and may be delayed; every figure shows its source and time.",
+    ],
+    questions: [
+      { key: "invest_in", label: "What do you invest in?", type: "chips", options: [o("stocks", "Individual stocks"), o("etfs", "ETFs & index funds"), o("mutual_funds", "Mutual funds"), o("dividends", "Dividend stocks"), o("bonds", "Bonds & treasuries"), o("options", "Options"), o("crypto", "Crypto")] },
+      { key: "accounts", label: "Where are your accounts?", type: "chips", options: [o("fidelity", "Fidelity"), o("schwab", "Schwab"), o("vanguard", "Vanguard"), o("robinhood", "Robinhood"), o("etrade", "E*TRADE / Morgan Stanley"), o("401k", "401(k) / work plan"), o("other", "Other")] },
+      { key: "experience", label: "Your experience", type: "choice", options: [o("new", "Just starting"), o("some", "A few years"), o("experienced", "Experienced"), o("club", "Investment club")] },
+      { key: "watchlist", label: "Tickers or companies to watch", hint: "(optional)", type: "textarea", placeholder: "AAPL, MSFT, Duke Energy, VTI…" },
+      { key: "help", label: "What should Fortuna do?", type: "chips", options: [o("alerts", "Price & news alerts"), o("earnings", "Earnings recaps"), o("research", "Research companies"), o("portfolio", "Portfolio overview"), o("dividends", "Track dividends"), o("explain", "Explain the market")] },
+      { key: "format", label: "How should updates reach you?", type: "choice", options: [o("email", "Email"), o("text", "Text alerts"), o("dashboard", "Dashboard only"), o("audio", "Audio recap")] },
+    ],
+    portal: {
+      clientNoun: "investor",
+      scheduleNoun: "recap",
+      requestTypes: [o("research", "Research a company"), o("add_watch", "Add to my watchlist"), o("explain", "Explain a move"), o("compare", "Compare two investments"), ...COMMON_REQUESTS],
+      features: [o("watchlist", "Watchlist"), o("portfolio", "Portfolio view"), o("alerts", "Price & news alerts"), o("earnings", "Earnings calendar"), o("dividends", "Dividend tracker")],
+      defaultRequests: ["research", "add_watch", "explain", "question"],
+      defaultFeatures: ["watchlist", "alerts", "earnings"],
+    },
+    scheduling: { label: "When do you want recaps?", types: [o("pre_market", "Before the open"), o("close", "After the close"), o("weekly", "Weekly recap")] },
+    plan: { code: "stock_agent_base", name: "Stocks Base", monthly_price_cents: 2900, included_credits: 4000 },
+    basePackages: [
+      pb("st_portal", "Investor dashboard", "personal_portal", "Your watchlist, holdings, alerts and research in one private place.", ["Watchlist and holdings", "Saved research", "Ask Fortuna anything"], 1),
+      pb("st_watchlist", "Watchlist & alerts", "market_watch", "Price, volume and news alerts on the companies you follow.", ["Price and percent-move alerts", "News on your tickers", "Quiet hours"], 2),
+      pb("st_research", "Company research", "market_watch", "Plain-English research on any company: what it does, how it earns, risks and recent news.", ["One-page company briefs", "Sources linked", "Compare companies"], 3),
+      pb("st_recap", "Market recap", "market_watch", "A short daily or weekly recap of the market and your stocks.", ["What moved and why", "Upcoming earnings", "Email, text or audio"], 4),
+    ],
+    industryAddons: [
+      ind("st_portfolio_sync", "Portfolio sync", "Read-only connection to your brokerage accounts for one combined view of holdings and allocation.", ["All accounts in one view", "Allocation and concentration", "Read-only — no trading"], 900, 2500, 400, 210, { agents: ["developer", "automation"] }),
+      ind("st_earnings_agent", "Earnings call agent", "Summarizes earnings reports and calls for the companies you own, the same day.", ["Key numbers vs. expectations", "What management said", "Questions to consider"], 900, 2000, 800, 220, { agents: ["content"] }),
+      ind("st_dividends_taxes", "Dividends & tax lots", "Tracks dividends, cost basis and realized gains, ready for your tax preparer.", ["Dividend calendar", "Cost basis by lot", "Year-end export"], 900, 2000, 300, 230, { agents: ["accounting"] }),
+      ind("st_club_briefing", "Investment club briefing", "A shared watchlist and meeting briefing for your investment club.", ["Shared watchlist", "Meeting packet", "Member votes log"], 1900, 3000, 600, 240, { agents: ["content"] }),
+    ],
+    signals: ["stocks", "investing", "portfolio", "dividends"],
+  },
+  {
+    code: "shopping_agent",
+    track: "personal",
+    agent: { name: "Copia", pronoun: "she", title: "Shopping specialist", bio: "Copia shops smarter for you: she compares prices across stores, watches for deals on the things on your list, checks reviews for the real story, tracks orders and returns, and keeps the household stocked. She never buys without your OK.", skills: ["Price comparison", "Deal alerts", "Review summaries", "Order & return tracking", "Household restocking"] },
+    systems: ["shopping", "inbox"],
+    goals: [o("save_money", "Save money"), o("save_time", "Less time shopping"), o("better_buys", "Buy better products"), o("organized", "Orders and returns organized"), o("stocked", "Never run out of essentials")],
+    name: "Shopping Agent",
+    short: "Shopping",
+    icon: "🛒",
+    industry_label: "Personal shopping",
+    tagline: "The best price, the right product, and every order and return tracked.",
+    color: "#7c2d12",
+    accent: "#f97316",
+    who: "Busy families, deal hunters, caregivers shopping for others and anyone tired of comparing tabs",
+    pains: [
+      "Twenty tabs open to compare one purchase",
+      "Prices that drop the week after you buy",
+      "Fake or confusing reviews",
+      "Return windows that quietly close",
+      "Running out of the basics at the worst time",
+      "Subscriptions and auto-ships you forgot about",
+    ],
+    focus: ["Price comparison", "Deals & price drops", "Honest reviews", "Orders & returns", "Household essentials"],
+    compliance: [
+      "Copia never buys anything without your approval; payment happens only on the store's own checkout.",
+      "Recommendations aren't paid placements; if a link earns a referral fee, it's labeled.",
+      "Order emails are read only through official email sign-in, for tracking you've turned on.",
+    ],
+    questions: [
+      { key: "shop_for", label: "What do you shop for most?", type: "chips", options: [o("groceries", "Groceries"), o("household", "Household essentials"), o("electronics", "Electronics"), o("clothing", "Clothing"), o("kids", "Kids & baby"), o("home", "Home & furniture"), o("gifts", "Gifts"), o("pets", "Pet supplies")] },
+      { key: "stores", label: "Where do you shop?", type: "chips", options: [o("amazon", "Amazon"), o("walmart", "Walmart"), o("target", "Target"), o("costco", "Costco / Sam's"), o("lowes_hd", "Lowe's / Home Depot"), o("local", "Local stores"), o("grocery", "Harris Teeter / Food Lion / Publix")] },
+      { key: "priority", label: "What matters most?", type: "choice", options: [o("price", "Lowest price"), o("quality", "Quality that lasts"), o("speed", "Fast delivery"), o("local", "Buy local")] },
+      { key: "list", label: "Anything you're shopping for now?", hint: "(optional)", type: "textarea", placeholder: "A new laptop under $900, a crib mattress, a gift for Mom…" },
+      { key: "help", label: "What should Copia do?", type: "chips", options: [o("compare", "Compare prices"), o("deals", "Watch for deals"), o("reviews", "Summarize reviews"), o("orders", "Track orders & returns"), o("restock", "Restock essentials"), o("gifts", "Gift ideas & reminders"), o("subscriptions", "Manage subscriptions")] },
+      { key: "budget", label: "Monthly shopping budget", hint: "(optional)", type: "text", placeholder: "$800" },
+    ],
+    portal: {
+      clientNoun: "shopper",
+      scheduleNoun: "delivery",
+      requestTypes: [o("find", "Find the best price"), o("compare", "Compare products"), o("watch", "Watch for a deal"), o("return", "Help with a return"), ...COMMON_REQUESTS],
+      features: [o("lists", "Shopping lists"), o("deals", "Deal alerts"), o("orders", "Orders & deliveries"), o("returns", "Return deadlines"), o("gifts", "Gift calendar")],
+      defaultRequests: ["find", "compare", "watch", "question"],
+      defaultFeatures: ["lists", "deals", "orders", "returns"],
+    },
+    scheduling: { label: "When should Copia check in?", types: [o("weekly_deals", "Weekly deals on my list"), o("restock", "When essentials run low"), o("before_events", "Before birthdays & holidays")] },
+    plan: { code: "shopping_agent_base", name: "Shopping Base", monthly_price_cents: 1500, included_credits: 2500 },
+    basePackages: [
+      pb("sh_portal", "Shopping hub", "personal_portal", "Your lists, deals, orders and returns in one place the household can use.", ["Shared lists", "Orders and deliveries", "Ask Copia anything"], 1),
+      pb("sh_compare", "Price comparison", "shopping_assistant", "The same product compared across stores, with shipping and pickup.", ["Major retailers and local stores", "Total price with shipping", "Price history"], 2),
+      pb("sh_deal_watch", "Deal & price-drop alerts", "shopping_assistant", "Alerts when something on your list goes on sale or drops in price.", ["Target prices", "Price-adjustment reminders", "Coupon finder"], 3),
+      pb("sh_orders", "Orders & returns tracker", "shopping_assistant", "Orders from your inbox tracked to the door, with return deadlines before they pass.", ["Delivery tracking", "Return window reminders", "Refund follow-up"], 4),
+    ],
+    industryAddons: [
+      ind("sh_review_check", "Review checker", "Summarizes real reviews, flags suspicious ones and lists the common complaints.", ["Pros and cons in plain words", "Fake-review warnings", "Reliability and recall checks"], 500, 1500, 400, 210, { agents: ["content"] }),
+      ind("sh_restock", "Household restock agent", "Learns what you use and builds a restock list before you run out, ready to approve.", ["Usage-based reminders", "Best store for each item", "One-tap approve"], 900, 2000, 400, 220, { agents: ["automation"] }),
+      ind("sh_gifts", "Gift planner", "Birthdays and holidays on a calendar with gift ideas in your budget, ahead of time.", ["Gift calendar", "Ideas by person and budget", "Order-by reminders"], 700, 1500, 300, 230),
+      ind("sh_subscriptions", "Subscription manager", "Finds subscriptions and auto-ships, shows what they cost and helps you cancel what you don't use.", ["Subscription list from email", "Renewal reminders", "Cancel help"], 700, 1500, 300, 240, { agents: ["accounting"] }),
+    ],
+    signals: ["shopping", "deals", "coupons"],
+  },
 ];
 
 /** New Factory add-ons the packages above point to (existing codes such as crm and scheduling are reused). */
@@ -589,6 +1117,17 @@ export const NEW_ADDONS: AddonDef[] = [
   { code: "ai_receptionist", name: "AI Receptionist", category: "AI Agents", description: "24/7 chat, text and missed-call answering from the business's knowledge base, with booking and hand-off.", setup_credit_estimate: 600, monthly_credit_estimate: 1500, external_cost_notes: "Phone number and SMS at cost.", billing_mode: "usage" },
   { code: "sms_messaging", name: "Text Messaging", category: "Communications", description: "Reminders, confirmations and two-way texting logged in the CRM.", setup_credit_estimate: 250, monthly_credit_estimate: 300, external_cost_notes: "SMS at carrier cost.", billing_mode: "usage" },
   { code: "review_requests", name: "Review Booster", category: "Marketing", description: "Review requests at the right moment and reply drafts for approval.", setup_credit_estimate: 200, monthly_credit_estimate: 400, external_cost_notes: null, billing_mode: "usage" },
+  { code: "personal_portal", name: "Personal Portal", category: "Personal Services", description: "Private dashboard for a person or family: requests, alerts, documents and members they invite.", setup_credit_estimate: 400, monthly_credit_estimate: 150, external_cost_notes: null, billing_mode: "hybrid" },
+  { code: "privacy_scan", name: "Privacy Scan & Removal", category: "Personal Services", description: "Data broker scans, removal requests, breach watch and device check-ups.", setup_credit_estimate: 300, monthly_credit_estimate: 300, external_cost_notes: null, billing_mode: "usage" },
+  { code: "personal_scheduler", name: "Personal Scheduler", category: "Personal Services", description: "Merged calendars, booking links and a daily plan.", setup_credit_estimate: 300, monthly_credit_estimate: 200, external_cost_notes: null, billing_mode: "usage" },
+  { code: "family_care_hub", name: "Family Care Hub", category: "Personal Services", description: "Care calendar, medications, records vault and family coordination.", setup_credit_estimate: 400, monthly_credit_estimate: 300, external_cost_notes: null, billing_mode: "hybrid" },
+  { code: "news_briefing", name: "News Briefing", category: "Personal Services", description: "Personal news briefings, topic alerts and story tracking with linked sources.", setup_credit_estimate: 200, monthly_credit_estimate: 400, external_cost_notes: null, billing_mode: "usage" },
+  { code: "inbox_manager", name: "Inbox Manager", category: "Personal Services", description: "Inbox triage, daily digest and cleanup through official email sign-in.", setup_credit_estimate: 300, monthly_credit_estimate: 500, external_cost_notes: null, billing_mode: "usage" },
+  { code: "trip_planner", name: "Trip Planner", category: "Personal Services", description: "Trip planning, price watch and itineraries built from confirmation emails.", setup_credit_estimate: 300, monthly_credit_estimate: 400, external_cost_notes: "Bookings paid to the airline, hotel or site directly.", billing_mode: "usage" },
+  { code: "market_watch", name: "Market Watch", category: "Personal Services", description: "Watchlists, price and news alerts, company research and market recaps (research, not advice).", setup_credit_estimate: 300, monthly_credit_estimate: 500, external_cost_notes: "Market data licensing at cost.", billing_mode: "usage" },
+  { code: "shopping_assistant", name: "Shopping Assistant", category: "Personal Services", description: "Price comparison, deal alerts and order and return tracking.", setup_credit_estimate: 200, monthly_credit_estimate: 400, external_cost_notes: null, billing_mode: "usage" },
+  { code: "family_sharing", name: "Family Sharing", category: "Personal Services", description: "Additional household members with their own sign-in and permissions.", setup_credit_estimate: 100, monthly_credit_estimate: 100, external_cost_notes: null, billing_mode: "subscription" },
+  { code: "priority_support", name: "Priority Human Support", category: "Support", description: "Human help from AI Real Solutions within one business day.", setup_credit_estimate: 0, monthly_credit_estimate: 0, external_cost_notes: null, billing_mode: "subscription" },
   { code: "bookkeeping_agent", name: "AI Bookkeeping Agent", category: "AI Agents", description: "Categorizes transactions, matches receipts and prepares a monthly close for approval.", setup_credit_estimate: 300, monthly_credit_estimate: 900, external_cost_notes: null, billing_mode: "usage" },
 ];
 
@@ -597,15 +1136,27 @@ export const NEW_ADDONS: AddonDef[] = [
 // ---------------------------------------------------------------------------------------------------------------
 
 export function industryPackages(def: IndustryDef): PackageDef[] {
-  const base: PackageDef[] = BASE_ORDER.map((code) => {
+  const base: PackageDef[] = def.basePackages ?? BASE_ORDER.map((code) => {
     const m = BASE_META[code];
+    const b = def.base?.[code] ?? { summary: m.name, details: [] };
     return {
-      code, kind: "base", name: m.name, summary: def.base[code].summary, details: def.base[code].details, addon_code: m.addon_code,
+      code, kind: "base", name: m.name, summary: b.summary, details: b.details, addon_code: m.addon_code,
       agent_codes: m.agent_codes, monthly_price_cents: 0, setup_credits: m.setup, monthly_credits: m.monthly, needs_approval: false, sort_order: m.order,
     };
   });
-  return [...base, ...BASIC_ADDONS, ...def.industryAddons, ...USAGE_TIERS].sort((a, b) => a.sort_order - b.sort_order);
+  const basic = def.track === "personal" ? PERSONAL_ADDONS : BASIC_ADDONS;
+  const usage = def.track === "personal" ? PERSONAL_USAGE : USAGE_TIERS;
+  return [...base, ...basic, ...def.industryAddons, ...usage].sort((a, b) => a.sort_order - b.sort_order);
 }
+
+/** The Factory manager: coordinates every specialist and every build. */
+export const FACTORY_MANAGER: AgentPersona = {
+  name: "Cicero",
+  pronoun: "he",
+  title: "Factory manager",
+  bio: "Cicero runs the AI Real Solutions Factory. He meets you first, sends you to the right specialist, keeps every build on schedule and on budget, and brings in more agents when a project needs them.",
+  skills: ["Routes you to the right specialist", "Plans and prices every build", "Coordinates the agent team", "Keeps you updated"],
+};
 
 /** Industry add-on factory_addons rows (one per industry add-on). */
 export function industryAddonRows(): AddonDef[] {
@@ -620,3 +1171,32 @@ export function industryAddonRows(): AddonDef[] {
 export const USD_PER_1000_CREDITS_CENTS = 800;
 export const FREE_SITE_SPEC_RUNS = 2;
 export const FREE_SYNTHESIS_RUNS = 3;
+
+/** A premium agent the back office can add to any project for a monthly fee (factory_premium_agents). */
+export type PremiumAgentDef = {
+  code: string; name: string; title: string; specialty_code: string | null; vertical_code: string | null;
+  description: string; monthly_price_cents: number; setup_credits: number; monthly_credits: number; sort_order: number;
+};
+
+const GENERIC_PREMIUM: [string, string, string, string, number, number, number][] = [
+  // code, name, title, description, $/mo, setup credits, monthly credits
+  ["marketing", "Marketing strategist", "Marketing", "Plans campaigns, writes ads and landing copy, and reports what's working each month.", 149, 1500, 2500],
+  ["seo", "SEO specialist", "SEO", "Local and search optimization: pages, listings, reviews and a monthly ranking report.", 129, 1500, 2000],
+  ["content", "Content studio", "Content", "Posts, newsletters, blog articles and short video scripts in your voice, ready to approve.", 99, 1000, 2500],
+  ["crm", "CRM specialist", "CRM", "Keeps contacts, pipelines and follow-ups clean and automated.", 99, 1000, 1500],
+  ["accounting", "Bookkeeping & numbers", "Accounting", "Categorizes, reconciles and prepares a monthly close and unit-economics report.", 129, 1500, 2000],
+  ["automation", "Automation engineer", "Automation", "Builds and runs agentic workflows between your tools.", 149, 2000, 3000],
+  ["qa_security", "QA & security", "QA & security", "Tests every release, watches for vulnerabilities and reviews access.", 149, 1500, 1500],
+  ["developer", "Dedicated developer agent", "Development", "Ongoing feature work on your project, planned with you each week.", 249, 3000, 6000],
+];
+
+/** Premium agents: the named specialists (usable on any project) plus generic specialties. */
+export const PREMIUM_AGENTS: PremiumAgentDef[] = [
+  ...INDUSTRIES.map((d, i) => ({
+    code: `persona_${d.code}`, name: d.agent.name, title: d.agent.title, specialty_code: null, vertical_code: d.code,
+    description: d.agent.bio, monthly_price_cents: d.track === "personal" ? 4900 : 9900, setup_credits: 1000, monthly_credits: 2000, sort_order: 10 + i,
+  })),
+  ...GENERIC_PREMIUM.map(([code, name, title, description, usdMo, setup, monthly], i) => ({
+    code, name, title, specialty_code: code, vertical_code: null, description, monthly_price_cents: usdMo * 100, setup_credits: setup, monthly_credits: monthly, sort_order: 100 + i,
+  })),
+];

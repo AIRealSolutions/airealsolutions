@@ -1,0 +1,22 @@
+/* Home page: agent cards (scoped with hm-). */
+.hm-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.hm-agent { display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--c); border-radius: 20px; padding: 20px; box-shadow: var(--shadow); transition: transform .12s ease; }
+.hm-agent:hover { transform: translateY(-3px); }
+.hm-agent h3 { margin: 6px 0 0; font-size: 1.15rem; }
+.hm-agent p { margin: 0; color: var(--muted); font-size: .95rem; }
+.hm-agent-top { display: flex; gap: 12px; align-items: center; }
+.hm-agent-top strong { display: block; font-size: 1.05rem; }
+.hm-agent-top small { color: var(--muted); }
+.hm-icon { margin-left: auto; font-size: 1.6rem; }
+.hm-avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.2rem; color: #fff; background: var(--c, linear-gradient(135deg, var(--brand), var(--accent))); }
+.hm-avatar-lg { width: 64px; height: 64px; font-size: 1.8rem; background: linear-gradient(135deg, var(--brand), var(--accent)); }
+.hm-price { font-weight: 800; color: var(--c); font-size: .9rem; margin-top: 6px; }
+.hm-go { margin-top: auto; padding-top: 8px; font-weight: 800; color: var(--c); }
+.hm-cicero-head { display: flex; gap: 14px; align-items: center; margin: 8px 0 14px; }
+.hm-cicero-head strong { display: block; font-size: 1.4rem; }
+.hm-cicero-head small { opacity: .75; }
+.hm-cicero p { opacity: .9; }
+.hm-cicero ul { margin: 0 0 20px; padding-left: 18px; opacity: .9; }
+.hm-personal { background: #fff; border-block: 1px solid var(--line); }
+.hm-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+.hm-personal { border-radius: 28px; border: 1px solid var(--line); }
