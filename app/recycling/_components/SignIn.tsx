@@ -4,7 +4,7 @@ import { useState } from "react";
 import { explain, sendCode, verifyCode, type Session } from "../../lib/recycling/factory-client";
 
 /** Email-code sign-in against the Factory's Supabase project. */
-export default function SignIn({ onSignedIn, intro }: { onSignedIn: (s: Session) => void; intro?: string }) {
+export default function SignIn({ onSignedIn, intro, placeholder = "you@yourscrapyard.com" }: { onSignedIn: (s: Session) => void; intro?: string; placeholder?: string }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -43,7 +43,7 @@ export default function SignIn({ onSignedIn, intro }: { onSignedIn: (s: Session)
       {intro && <p className="note">{intro}</p>}
       <label className="field">
         Email
-        <input type="email" autoComplete="email" value={email} disabled={sent} onChange={(e) => setEmail(e.target.value)} placeholder="you@yourscrapyard.com" />
+        <input type="email" autoComplete="email" value={email} disabled={sent} onChange={(e) => setEmail(e.target.value)} placeholder={placeholder} />
       </label>
       {!sent ? (
         <button className="btn btn-dark" type="button" disabled={busy} onClick={send}>
