@@ -132,6 +132,36 @@ export function opportunities(a: Answers): Opportunity[] {
       if (has(a, "matters", "estate")) push({ key: "estate", title: "Get the estate papers attorney-ready", why: "What an estate attorney needs, gathered once, plus a family emergency binder.", impact: "medium", packages: ["lg_estate_organizer", "family_sharing"] });
       if (has(a, "help", "letters")) push({ key: "letters", title: "Letters drafted for your review", why: "Dispute and response letters from your facts, reviewed by you before anything is sent.", impact: "medium", packages: ["lg_letters"] });
       break;
+    case "security_agent":
+      if (has(a, "worries", "away") || has(a, "help", "away_mode")) push({ key: "away", title: "Feel safe while you travel", why: "A daily all-clear, lights on schedules and a contact for alerts.", impact: "high", packages: ["hs_away_mode"] });
+      if (has(a, "worries", "hacked") || has(a, "help", "accounts")) push({ key: "accounts", title: "Lock down your accounts", why: "Two-step sign-in and a password manager stop most account takeovers.", impact: "high", packages: ["hs_account_guard"] });
+      if (has(a, "who", "kids") || has(a, "who", "parent")) push({ key: "checkin", title: "Know they got home safe", why: "Arrival notices and no-activity alerts, with their consent.", impact: "high", packages: ["hs_family_checkin", "family_sharing"] });
+      if (has(a, "devices", "nothing")) push({ key: "plan", title: "Start with the right equipment", why: "A room-by-room plan for your budget and a local installer.", impact: "medium", packages: ["hs_install_plan"] });
+      break;
+    case "home_automation":
+      if (has(a, "automate", "energy") || has(a, "devices", "solar") || has(a, "devices", "ev")) push({ key: "energy", title: "Cut the power bill", why: "See where energy goes and shift loads to cheaper hours.", impact: "high", packages: ["ha_energy"] });
+      if (has(a, "devices", "speakers")) push({ key: "voice", title: "Voice control that stays home", why: "Local voice commands without sending audio to the cloud.", impact: "medium", packages: ["ha_voice"] });
+      if (has(a, "automate", "guests")) push({ key: "rental", title: "Guest and rental mode", why: "Codes per booking, thermostat limits and a reset after checkout.", impact: "medium", packages: ["ha_rental_mode"] });
+      if (has(a, "hardware", "need") || has(a, "ha_status", "none")) push({ key: "hardware", title: "Get the right hub and parts", why: "A parts list and a local installer if you want one.", impact: "medium", packages: ["ha_install_visit"] });
+      break;
+    case "personal_assistant":
+      if (has(a, "areas", "bills")) push({ key: "bills", title: "Bills paid on time, subscriptions trimmed", why: "Every bill on a calendar and the subscriptions you forgot about found.", impact: "high", packages: ["pa_bills"] });
+      if (has(a, "areas", "household")) push({ key: "household", title: "The house on a schedule", why: "Maintenance, warranties and service appointments handled.", impact: "medium", packages: ["pa_household"] });
+      if (has(a, "role", "executive") || has(a, "role", "me_business")) push({ key: "human", title: "A real assistant for what AI can't do", why: "Five hours a month of human help for calls and tasks.", impact: "medium", packages: ["pa_human_hours"] });
+      break;
+    case "re_investor":
+      if (has(a, "strategies", "str") || has(a, "platforms", "airbnb") || has(a, "platforms", "vrbo")) {
+        push({ key: "str_sync", title: "Every booking on one calendar", why: "Airbnb, VRBO and direct bookings synced — no double bookings.", impact: "high", packages: ["ri_str_sync"] });
+        push({ key: "str_ops", title: "Guests answered and turnovers on time", why: "Check-in messages any hour and cleaners scheduled from every checkout.", impact: "high", packages: ["ri_guest_messaging", "ri_turnovers"] });
+        push({ key: "pricing", title: "Earn more per night", why: "Rates that follow events and seasons, within your limits.", impact: "medium", packages: ["ri_str_pricing"] });
+      }
+      if (has(a, "strategies", "ltr") || has(a, "strategies", "mtr")) {
+        push({ key: "rent", title: "Rent collected without chasing", why: "Autopay, reminders and late fees within NC limits.", impact: "high", packages: ["ri_rent_collection"] });
+        push({ key: "repairs", title: "Repairs handled, costs by property", why: "Photo requests, vendor dispatch on approval, costs posted automatically.", impact: "medium", packages: ["ri_maintenance"] });
+        push({ key: "leasing", title: "Fill vacancies with the right tenants", why: "Listings, self-scheduled showings, consistent screening and e-signed leases.", impact: "medium", packages: ["ri_leasing", "ri_tenant_screening"] });
+      }
+      if (has(a, "strategies", "hud") || has(a, "strategies", "flips") || has(a, "strategies", "brrrr")) push({ key: "deals", title: "Know the numbers before you bid", why: "HUD and foreclosure matches with a deal sheet in minutes.", impact: "high", packages: ["ri_deal_analyzer", "ri_hud_deal_alerts"] });
+      break;
     case "general":
       if (a.special.trim()) push({ key: "custom", title: "Your custom feature, scoped", why: "We'll design and price what you described before any work starts.", impact: "high", packages: ["gb_custom_feature"] });
       break;
