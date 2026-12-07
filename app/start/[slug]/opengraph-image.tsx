@@ -8,7 +8,7 @@ import { shareCopy } from "../../lib/onboarding/share";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const alt = "AI Real Solutions — AI agents built for your industry";
+export const alt = "Build your system with AI Real Solutions' specialized AI agents";
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const d = bySlug((await params).slug);
@@ -30,7 +30,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         </div>
         <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 48 }}>
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-            <div style={{ fontSize: 62, fontWeight: 800, lineHeight: 1.08 }}>{copy?.headline ?? "AI agents built for your industry"}</div>
+            <div style={{ fontSize: 58, fontWeight: 800, lineHeight: 1.08 }}>{copy?.headline ?? "Build with AI agents"}</div>
             <div style={{ fontSize: 30, marginTop: 22, opacity: 0.9, lineHeight: 1.3 }}>{copy?.sub ?? ""}</div>
           </div>
           {portrait && (
@@ -39,7 +39,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 26 }}>
           <div style={{ display: "flex", opacity: 0.95 }}>{copy?.agentLine ?? ""}</div>
-          <div style={{ display: "flex", background: "#fff", color: "#0f172a", borderRadius: 999, padding: "10px 24px", fontWeight: 700 }}>Free preview before you pay</div>
+          <div style={{ display: "flex", background: "#fff", color: "#0f172a", borderRadius: 999, padding: "12px 28px", fontWeight: 800 }}>{`${copy?.cta ?? "Start building free"} →`}</div>
         </div>
       </div>
     ),

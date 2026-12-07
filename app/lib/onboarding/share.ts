@@ -1,10 +1,19 @@
-// Share copy for start pages (link previews, the share box, the share image).
-// Business pages promote AI Real Solutions and what it builds for that industry; the agent is introduced as the
-// specialist in that industry — never as a professional in it (e.g. Moneta knows advisory practices; she is not an advisor).
+// Start-page copy (link previews, share box, share image, hero).
+// Every page is a call to action to BUILD: an industry product for your business, or a personal product for you,
+// with AI agents that specialize in that field. Agents lead the build; they are never presented as professionals in
+// the field (e.g. Moneta specializes in advisory practices; she is not an advisor).
 
 import type { IndustryDef } from "./industries";
 
-const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+/** What the customer is building for (business track). */
+const BUSINESS_NOUN: Record<string, string> = {
+  real_estate: "real estate business",
+  financial_advising: "advisory practice",
+  health_care: "practice",
+  home_repair: "home service business",
+  construction: "construction company",
+  general: "business",
+};
 
 export type ShareCopy = {
   /** <title> and og:title */
@@ -13,12 +22,14 @@ export type ShareCopy = {
   description: string;
   /** text sent with the link from the share box */
   text: string;
-  /** big line on the share image */
+  /** hero heading and the big line on the share image */
   headline: string;
-  /** smaller line on the share image */
+  /** smaller line under the headline */
   sub: string;
-  /** agent line on the share image */
+  /** who leads the build */
   agentLine: string;
+  /** button text */
+  cta: string;
 };
 
 export function shareCopy(d: IndustryDef): ShareCopy {
@@ -26,23 +37,25 @@ export function shareCopy(d: IndustryDef): ShareCopy {
   if (d.track === "personal") {
     const role = `${d.agent.title.toLowerCase().replace(/\s*specialist$/, "")} agent`; // "stock research agent"
     return {
-      title: `${agent}, your personal AI ${role} | AI Real Solutions`,
-      description: `${d.tagline} ${agent} is a personal AI agent from AI Real Solutions. ${d.agent.bio}`,
-      text: `Meet ${agent}, a personal AI ${role} from AI Real Solutions: ${d.tagline}`,
-      headline: d.tagline,
-      sub: `A personal AI agent from AI Real Solutions for ${lowerFirst(d.who)}.`,
-      agentLine: `${agent} · personal ${role}`,
+      title: `Build your own AI ${role} | AI Real Solutions`,
+      description: `Build your own personal AI ${role} with AI Real Solutions. ${d.tagline} ${agent}, our ${d.agent.title.toLowerCase()}, sets it up around you. Start free and see a preview before you pay.`,
+      text: `Build your own personal AI ${role} with AI Real Solutions: ${d.tagline} Start free with ${agent}:`,
+      headline: `Build your own AI ${role}`,
+      sub: d.tagline,
+      agentLine: `Set up with ${agent}, our ${d.agent.title.toLowerCase()}`,
+      cta: "Build yours free",
     };
   }
+  const noun = BUSINESS_NOUN[d.code] ?? "business";
   const general = d.code === "general";
-  const field = general ? "small businesses" : d.name;
-  const specialty = general ? "setting up service businesses" : `the ${d.short.toLowerCase()} industry`;
+  const field = general ? "service businesses" : d.short.toLowerCase();
   return {
-    title: `AI Real Solutions for ${field} — ${d.tagline}`,
-    description: `AI Real Solutions builds the website, CRM, scheduling, marketing and automation for ${lowerFirst(d.who)}. Your build is designed by ${agent}, our AI agent who specializes in ${specialty}. See a free preview before you pay.`,
-    text: `AI Real Solutions builds business systems for ${general ? "small businesses" : d.name.toLowerCase()}: ${d.tagline} Their AI agent ${agent} specializes in ${specialty}. Free preview before you pay.`,
-    headline: `AI Real Solutions for ${field}`,
-    sub: d.tagline,
-    agentLine: `Designed with ${agent}, our ${general ? "small business" : d.short.toLowerCase()} industry specialist`,
+    title: `Build your ${noun}'s system with AI agents | AI Real Solutions`,
+    description: `Build a custom system for your ${noun} — website, CRM, scheduling, marketing and automation — with AI agents who specialize in ${field}. ${agent} leads your build. ${d.tagline} Start free and see a preview before you pay.`,
+    text: `Build your ${noun}'s own system with AI agents who specialize in ${field}: ${d.tagline} Start free with ${agent} at AI Real Solutions:`,
+    headline: `Build your ${noun}'s system with AI agents`,
+    sub: `Agents who specialize in ${field}. ${d.tagline}`,
+    agentLine: `Your build is led by ${agent}, our ${general ? "small business" : d.short.toLowerCase()} specialist`,
+    cta: "Start building free",
   };
 }

@@ -46,11 +46,11 @@ export default async function StartPage({ params }: Props) {
       <section className="ob-hero">
         <div className="wrap hero-grid">
           <div>
-            <span className="eyebrow">{d.icon} {personal ? "Personal agentic service" : "Industry agent onboarding"} · {d.name}</span>
-            <h1>{d.tagline}</h1>
-            <p className="lead">For {d.who.charAt(0).toLowerCase() + d.who.slice(1)}.</p>
+            <span className="eyebrow">{d.icon} {personal ? "Build a personal agent" : "Build your industry system"} · {d.name}</span>
+            <h1>{share.headline}</h1>
+            <p className="lead">{share.sub} For {d.who.charAt(0).toLowerCase() + d.who.slice(1)}.</p>
             <p style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", marginTop: "1.4rem" }}>
-              <a className="btn btn-light" href={start}>Start with {d.agent.name} →</a>
+              <a className="btn btn-light" href={start}>{share.cta} with {d.agent.name} →</a>
               <a className="btn btn-on-dark" href="/onboarding/start?path=agent">Not sure? Talk to {FACTORY_MANAGER.name}</a>
             </p>
             <p className="note" style={{ color: "#fff", opacity: .8 }}>Free to start · a preview before you pay · nothing billed without your approval</p>
@@ -60,7 +60,7 @@ export default async function StartPage({ params }: Props) {
               <span className="agent-avatar lg" aria-hidden style={{ background: d.color }}><AgentFace name={d.agent.name} /></span>
               <div>
                 <strong style={{ fontSize: "1.25rem" }}>{d.agent.name}</strong>
-                <div className="note">{d.agent.title} · {d.name}</div>
+                <div className="note">Leads your build · {d.agent.title}</div>
               </div>
             </div>
             <p style={{ marginTop: ".9rem" }}>{d.agent.bio}</p>
