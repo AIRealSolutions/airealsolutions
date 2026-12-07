@@ -5,6 +5,7 @@ import { usd } from "../../lib/onboarding/catalog";
 import { bySlug, INDUSTRIES, slugOf, startPath, wizardPath } from "../../lib/onboarding/industries";
 import ShareBox from "../_components/ShareBox";
 import AgentFace from "../../lib/onboarding/AgentFace";
+import { shareCopy } from "../../lib/onboarding/share";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -17,9 +18,14 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const d = bySlug((await params).slug);
   if (!d) return {};
-  const title = `${d.agent.name}, your ${d.agent.title.toLowerCase()} — ${d.name}`;
-  const description = `${d.tagline} ${d.agent.bio}`;
-  return { title, description, alternates: { canonical: startPath(d.code) }, openGraph: { title, description, url: startPath(d.code), type: "website" } };
+  const { title, description } = shareCopy(d);
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: startPath(d.code) },
+    openGraph: { title, description, url: startPath(d.code), type: "website", siteName: "AI Real Solutions" },
+    twitter: { card: "summary_large_image", title, description },
+  };
 }
 
 export default async function StartPage({ params }: Props) {
@@ -32,9 +38,8 @@ export default async function StartPage({ params }: Props) {
   const basics = pkgs.filter((p) => p.kind === "addon" && !d.industryAddons.some((x) => x.code === p.code));
   const theme = { "--brand": d.color, "--accent": d.accent } as React.CSSProperties;
   const who = personal ? "you" : `your ${d.portal.clientNoun}s`;
-  const shareText = personal
-    ? `Meet ${d.agent.name}, an AI ${d.agent.title.toLowerCase()} from AI Real Solutions: ${d.tagline}`
-    : `Meet ${d.agent.name}, an AI ${d.agent.title.toLowerCase()} built for ${d.short.toLowerCase()}: ${d.tagline}`;
+  const share = shareCopy(d);
+  const shareText = share.text;
 
   return (
     <div className="themed" style={theme}>
@@ -144,7 +149,7 @@ export default async function StartPage({ params }: Props) {
             <p style={{ marginTop: "1.2rem" }}><a className="btn" href={start}>Start with {d.agent.name} →</a></p>
           </div>
           <div className="panel">
-            <ShareBox path={startPath(d.code)} title={`${d.agent.name} — ${d.name} | AI Real Solutions`} text={shareText} />
+            <ShareBox path={startPath(d.code)} title={share.title} text={shareText} />
             <p className="note" style={{ marginTop: "1rem" }}>
               {FACTORY_MANAGER.name}, our Factory manager, coordinates every build and can bring in more specialists. <a href="/start">Meet all the agents →</a>
             </p>
