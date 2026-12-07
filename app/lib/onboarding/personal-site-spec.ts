@@ -1,4 +1,4 @@
-// Instant preview for PERSONAL agents (privacy, scheduling, family care, news, email, travel, stocks, shopping).
+// Instant preview for PERSONAL agents (privacy, scheduling, family care, news, email, travel, stocks, shopping, legal).
 // A personal agent is not a business website: the preview is the person's own dashboard — what the agent is doing for
 // them, with forms that really work (report a scam, request a removal, add a family member, ask the agent).
 // Run through sanitizeSiteSpec like every preview.
@@ -128,6 +128,14 @@ function modules(agent: string): Partial<Record<SystemCode, Module[]>> {
       entity: { key: "watchlist", label: "Watchlist", fields: [f("symbol", "Symbol", "text", true), f("why", "Why you follow it")], demo: [{ symbol: "Demo: AAPL", why: "Own shares" }, { symbol: "Demo: VTI", why: "Retirement" }] },
       form: { key: "add_symbol", heading: "Add to your watchlist", title: "Add a symbol", submit: "Add", success: "Added — you'll get alerts when it moves or reports.", fields: ["symbol", "why"] },
       automations: [{ trigger: "Earnings or a big move", action: "Send a plain-English recap", needs_approval: false }],
+    }],
+    legal: [{
+      route: "/documents", nav: "Documents", title: "Your legal documents & deadlines",
+      intro: `${agent} keeps your leases, contracts, notices and estate papers in one place, explains each in plain English and tracks every deadline. Legal information, not legal advice — for advice, ${agent} points you to a licensed attorney.`,
+      checklist: { heading: "Before you sign anything", items: [["Read the summary", "What it says, what you're agreeing to and the key dates."], ["Check the flagged terms", "Unusual or one-sided clauses are highlighted."], ["Ask a lawyer if it matters", "Bring the questions list to a licensed attorney."]] },
+      entity: { key: "documents", label: "Documents", fields: [f("document", "Document", "text", true), f("kind", "Type", "select", false, ["Lease", "Contract", "Court or legal notice", "Will & estate", "Other"]), f("deadline", "Next deadline", "date"), f("status", "Status", "select", false, ["To review", "Explained", "With my lawyer", "Done"])], demo: [{ document: "Demo: Apartment lease renewal", kind: "Lease", status: "Explained" }, { document: "Demo: Small claims hearing notice", kind: "Court or legal notice", status: "To review" }] },
+      form: { key: "add_document", heading: "Add a document or deadline", title: "Add a document", submit: "Add it", success: `Added — ${agent} will summarize it and remind you before the deadline.`, fields: ["document", "kind", "deadline"] },
+      automations: [{ trigger: "A deadline or court date is 14 days away", action: "Remind you and list the next steps", needs_approval: false }, { trigger: "A document needs legal advice", action: "Suggest the right kind of NC attorney", needs_approval: false }],
     }],
     shopping: [{
       route: "/list", nav: "List", title: "Your shopping list",

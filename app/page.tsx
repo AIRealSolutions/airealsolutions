@@ -83,7 +83,7 @@ export default function Home() {
           <p className="eyebrow">AI agents for your business and your life</p>
           <h1>Meet your <span>AI agent team.</span></h1>
           <p className="hero-text">
-            Specialist agents who know your industry, and personal agents who take care of privacy, scheduling, family care, news, email, travel, investing research and shopping.
+            Specialist agents who know your industry, and personal agents who take care of privacy, scheduling, family care, news, email, travel, investing research, shopping and legal paperwork.
             {" "}{C.name}, our Factory manager, puts the right team on every build — and you see a free preview before you pay.
           </p>
           <div className="hero-actions">
@@ -127,7 +127,7 @@ export default function Home() {
             <p className="eyebrow">Personal agentic services</p>
             <h2>Agents that look after you and your family.</h2>
           </div>
-          <p>Privacy, scheduling, elderly family care, news, email, travel, stock research and shopping — each with its own agent and a private portal. No passwords shared, nothing sent without your approval.</p>
+          <p>Privacy, scheduling, elderly family care, news, email, travel, stock research, shopping and legal information — each with its own agent and a private portal. No passwords shared, nothing sent without your approval.</p>
         </div>
         <div className="hm-grid">
           {PERSONAL.map((d) => <AgentCard key={d.code} d={d} />)}
