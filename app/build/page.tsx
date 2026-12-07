@@ -30,6 +30,20 @@ export default function BuildPage() {
         </p>
       </section>
 
+      <section className="section" aria-label="Industry onboarding">
+        <a
+          href="/recycling"
+          style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", padding: "1.1rem 1.3rem", borderRadius: 14, background: "#14382a", color: "#fff", textDecoration: "none" }}
+        >
+          <span>
+            <span className="product-tag" style={{ background: "#f2a900", color: "#14382a" }}>New · Industry onboarding</span>
+            <strong style={{ display: "block", fontSize: "1.2rem", marginTop: "0.4rem" }}>Run a recycling center or scrap yard?</strong>
+            <span style={{ opacity: 0.9 }}>YardBoost reads your current website, designs your system and builds a free preview.</span>
+          </span>
+          <span style={{ fontWeight: 800, color: "#f2a900" }}>Start YardBoost →</span>
+        </a>
+      </section>
+
       <section className="section builder-section">
         <ProjectBuilder />
       </section>
