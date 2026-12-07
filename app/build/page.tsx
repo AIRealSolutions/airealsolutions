@@ -32,6 +32,17 @@ export default function BuildPage() {
 
       <section className="section" aria-label="Industry onboarding">
         <a
+          href="/onboarding"
+          style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", padding: "1.1rem 1.3rem", borderRadius: 14, background: "#142033", color: "#fff", textDecoration: "none", marginBottom: "0.8rem" }}
+        >
+          <span>
+            <span className="product-tag" style={{ background: "#5eead4", color: "#142033" }}>New · Custom onboarding</span>
+            <strong style={{ display: "block", fontSize: "1.2rem", marginTop: "0.4rem" }}>Real estate, financial advising, health care, home repair or construction?</strong>
+            <span style={{ opacity: 0.9 }}>Our AI agents read your website and accounts, then design your scheduling, CRM, marketing, social, accounting and customer portal.</span>
+          </span>
+          <span style={{ fontWeight: 800, color: "#5eead4" }}>Start onboarding →</span>
+        </a>
+        <a
           href="/recycling"
           style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", padding: "1.1rem 1.3rem", borderRadius: 14, background: "#14382a", color: "#fff", textDecoration: "none" }}
         >
