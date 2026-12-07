@@ -146,7 +146,7 @@ export function buildPersonalSiteSpec(a: Answers): SiteSpec {
   const owner = /family|household/i.test(name) ? name : `${name}`;
   const all = modules(agent);
   // Only the agent's own area (its first system); other systems are shared plumbing, not pages.
-  const mods = (all[def.systems[0] as SystemCode] ?? []).slice(0, 5);
+  const mods = (all[(def.systems?.[0] ?? "") as SystemCode] ?? []).slice(0, 5);
   const family = a.addons.some((c) => /family/.test(c));
 
   const home: SiteSection[] = [
