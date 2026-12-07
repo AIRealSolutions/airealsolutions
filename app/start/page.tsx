@@ -3,10 +3,15 @@ import { FACTORY_MANAGER } from "../lib/onboarding/catalog-data";
 import { usd } from "../lib/onboarding/catalog";
 import { getIndustry, PERSONAL, SPECIALIZED, startPath, type IndustryDef } from "../lib/onboarding/industries";
 import AgentFace from "../lib/onboarding/AgentFace";
+import { START_INDEX_SHARE as SHARE } from "../lib/onboarding/share";
+import ShareBox from "./_components/ShareBox";
 
 export const metadata: Metadata = {
-  title: "Meet your AI agents",
+  title: { absolute: SHARE.title },
+  description: SHARE.description,
   alternates: { canonical: "/start" },
+  openGraph: { title: SHARE.title, description: SHARE.description, url: "/start", type: "website", siteName: "AI Real Solutions" },
+  twitter: { card: "summary_large_image", title: SHARE.title, description: SHARE.description },
 };
 
 const C = FACTORY_MANAGER;
@@ -37,15 +42,16 @@ export default function StartIndex() {
         <div className="wrap hero-grid">
           <div>
             <span className="eyebrow">The AI Real Solutions Factory</span>
-            <h1>Meet {C.name} and the specialists.</h1>
+            <h1>{SHARE.headline}</h1>
             <p className="lead">
-              {C.bio} Pick a specialist below — each one knows a field inside and out — or let {C.name} figure out where you fit.
+              Pick a specialist below — each one knows a field inside and out — or let {C.name}, our Factory manager, match you in two minutes. Each agent builds a real system — website, CRM, scheduling, marketing and automation — around how you work.
             </p>
             <p style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", marginTop: "1.4rem" }}>
-              <a className="btn btn-light" href="/onboarding/start?path=agent">Talk to {C.name}</a>
+              <a className="btn btn-light" href="/onboarding/start?path=agent">Get matched by {C.name} — start free →</a>
               <a className="btn btn-on-dark" href="#business">Business agents</a>
               <a className="btn btn-on-dark" href="#personal">Personal agents</a>
             </p>
+            <p className="note" style={{ color: "#fff", opacity: .8 }}>Free to start · a preview before you pay · nothing billed without your approval</p>
           </div>
           <div className="panel">
             <div className="agent-intro" style={{ margin: 0 }}>
@@ -53,6 +59,7 @@ export default function StartIndex() {
               <div><strong style={{ fontSize: "1.25rem" }}>{C.name}</strong><div className="note">{C.title}</div></div>
             </div>
             <ul style={{ margin: ".9rem 0 0", paddingLeft: "1.1rem" }}>{C.skills.map((s) => <li key={s}>{s}</li>)}</ul>
+            <div style={{ marginTop: "1.2rem" }}><ShareBox path="/start" title={SHARE.title} text={SHARE.text} /></div>
           </div>
         </div>
       </section>

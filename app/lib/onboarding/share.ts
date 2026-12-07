@@ -59,3 +59,14 @@ export function shareCopy(d: IndustryDef): ShareCopy {
     cta: "Start building free",
   };
 }
+
+/** Copy for the /start index: one page that introduces Cicero and every specialist. */
+export const START_INDEX_SHARE = {
+  title: "Build your own AI agent team — start free | AI Real Solutions",
+  description:
+    "Pick a specialist AI agent for your field — real estate, financial advising, health care, home repair, construction or small business — or a personal agent for scheduling, family care, email, travel, stocks and more. Cicero, our Factory manager, plans your build. Start free and see a preview before you pay.",
+  text: "Meet the AI agents who build custom systems for your business — or for you. Pick a specialist and start free at AI Real Solutions:",
+  headline: "Your AI agent team is ready to build.",
+  sub: "Pick a specialist for your field — or let Cicero match you. Free to start, preview before you pay.",
+  cta: "Start free",
+} as const;
