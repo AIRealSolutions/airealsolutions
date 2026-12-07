@@ -2,6 +2,7 @@ import "./home.css";
 import { FACTORY_MANAGER } from "./lib/onboarding/catalog-data";
 import { usd } from "./lib/onboarding/catalog";
 import { getIndustry, PERSONAL, SPECIALIZED, startPath, type IndustryDef } from "./lib/onboarding/industries";
+import AgentFace from "./lib/onboarding/AgentFace";
 
 const C = FACTORY_MANAGER;
 const BUSINESS = [...SPECIALIZED, getIndustry("general")];
@@ -11,7 +12,7 @@ function AgentCard({ d }: { d: IndustryDef }) {
   return (
     <a className="hm-agent" href={startPath(d.code)} style={{ "--c": d.color } as React.CSSProperties}>
       <div className="hm-agent-top">
-        <span className="hm-avatar" aria-hidden>{d.agent.name[0]}</span>
+        <span className="hm-avatar" aria-hidden><AgentFace name={d.agent.name} /></span>
         <div>
           <strong>{d.agent.name}</strong>
           <small>{d.agent.title}</small>
@@ -98,7 +99,7 @@ export default function Home() {
         <div className="hero-panel hm-cicero" aria-label={`${C.name}, ${C.title}`}>
           <p className="panel-kicker">Your Factory manager</p>
           <div className="hm-cicero-head">
-            <span className="hm-avatar hm-avatar-lg" aria-hidden>{C.name[0]}</span>
+            <span className="hm-avatar hm-avatar-lg" aria-hidden><AgentFace name={C.name} /></span>
             <div><strong>{C.name}</strong><small>{C.title}</small></div>
           </div>
           <p>{C.bio}</p>

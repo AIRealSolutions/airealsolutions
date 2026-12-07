@@ -20,3 +20,6 @@
 .hm-personal { background: #fff; border-block: 1px solid var(--line); }
 .hm-actions { display: flex; gap: 14px; flex-wrap: wrap; }
 .hm-personal { border-radius: 28px; border: 1px solid var(--line); }
+/* Agent portraits fill their avatar circle */
+.hm-avatar { overflow: hidden; }
+.hm-avatar .agent-face { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }

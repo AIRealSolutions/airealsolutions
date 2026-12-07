@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FACTORY_MANAGER } from "../lib/onboarding/catalog-data";
 import { usd } from "../lib/onboarding/catalog";
 import { getIndustry, PERSONAL, SPECIALIZED, startPath, type IndustryDef } from "../lib/onboarding/industries";
+import AgentFace from "../lib/onboarding/AgentFace";
 
 export const metadata: Metadata = {
   title: "Meet your AI agents",
@@ -14,7 +15,7 @@ function AgentCard({ d }: { d: IndustryDef }) {
   return (
     <a className="card industry-card" href={startPath(d.code)} style={{ "--c": d.color } as React.CSSProperties}>
       <div className="agent-intro" style={{ margin: 0, background: "none", padding: 0 }}>
-        <span className="agent-avatar" aria-hidden style={{ background: d.color }}>{d.agent.name[0]}</span>
+        <span className="agent-avatar" aria-hidden style={{ background: d.color }}><AgentFace name={d.agent.name} /></span>
         <div>
           <strong>{d.agent.name}</strong>
           <div className="note">{d.agent.title}</div>
@@ -48,7 +49,7 @@ export default function StartIndex() {
           </div>
           <div className="panel">
             <div className="agent-intro" style={{ margin: 0 }}>
-              <span className="agent-avatar lg" aria-hidden>{C.name[0]}</span>
+              <span className="agent-avatar lg" aria-hidden><AgentFace name={C.name} /></span>
               <div><strong style={{ fontSize: "1.25rem" }}>{C.name}</strong><div className="note">{C.title}</div></div>
             </div>
             <ul style={{ margin: ".9rem 0 0", paddingLeft: "1.1rem" }}>{C.skills.map((s) => <li key={s}>{s}</li>)}</ul>

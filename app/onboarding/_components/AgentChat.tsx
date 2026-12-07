@@ -5,6 +5,7 @@ import { STEPS, type AgentUpdate, type Answers } from "../../lib/onboarding/answ
 import type { AgentPersona } from "../../lib/onboarding/catalog-data";
 import type { IndustryDef } from "../../lib/onboarding/industries";
 import { authedFetch, type GetAuth } from "./authed-fetch";
+import AgentFace from "../../lib/onboarding/AgentFace";
 
 type Msg = { role: "user" | "assistant"; text: string; saved?: string[] };
 type AgentResponse = { reply?: string; updates?: AgentUpdate[]; step?: number | null; error?: string };
@@ -77,7 +78,7 @@ export default function AgentChat({
   return (
     <div className="panel chat" aria-label={`${agent.name}, onboarding agent`}>
       <div className="chat-head">
-        <span className="avatar" aria-hidden>{agent.name[0]}</span>
+        <span className="avatar" aria-hidden><AgentFace name={agent.name} /></span>
         <div>
           <strong>{agent.name} <small className="note" style={{ fontWeight: 500 }}>· {agent.title}</small></strong>
           <p>On step {step + 1} of {STEPS.length}: {STEPS[step]}. It can fill in the form for you.</p>

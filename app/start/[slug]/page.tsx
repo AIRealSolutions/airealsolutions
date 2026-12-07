@@ -4,6 +4,7 @@ import { FACTORY_MANAGER, industryPackages } from "../../lib/onboarding/catalog-
 import { usd } from "../../lib/onboarding/catalog";
 import { bySlug, INDUSTRIES, slugOf, startPath, wizardPath } from "../../lib/onboarding/industries";
 import ShareBox from "../_components/ShareBox";
+import AgentFace from "../../lib/onboarding/AgentFace";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -51,7 +52,7 @@ export default async function StartPage({ params }: Props) {
           </div>
           <div className="panel agent-card">
             <div className="agent-intro" style={{ margin: 0 }}>
-              <span className="agent-avatar lg" aria-hidden style={{ background: d.color }}>{d.agent.name[0]}</span>
+              <span className="agent-avatar lg" aria-hidden style={{ background: d.color }}><AgentFace name={d.agent.name} /></span>
               <div>
                 <strong style={{ fontSize: "1.25rem" }}>{d.agent.name}</strong>
                 <div className="note">{d.agent.title} · {d.name}</div>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { explain, rpc, saveSession, sendCode, verifyCode, type Session } from "../../lib/recycling/factory-client";
 import type { AgentPersona } from "../../lib/onboarding/catalog-data";
 import type { IndustryDef } from "../../lib/onboarding/industries";
+import AgentFace from "../../lib/onboarding/AgentFace";
 
 export type Registration = { contactName: string; businessName: string; phone: string };
 
@@ -113,7 +114,7 @@ export default function Register({
       <span className="eyebrow">{def.icon} {path === "special" ? "Build something special" : path === "agent" ? "Onboarding agent" : `${def.name} onboarding`}</span>
       <h2>Register to start your build</h2>
       <div className="agent-intro">
-        <span className="agent-avatar" aria-hidden>{agent.name[0]}</span>
+        <span className="agent-avatar" aria-hidden><AgentFace name={agent.name} /></span>
         <p><strong>{agent.name}</strong>, {agent.title.toLowerCase()}, will work with you. {agent.bio}</p>
       </div>
       <p className="sub">
