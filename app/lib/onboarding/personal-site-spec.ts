@@ -1,4 +1,5 @@
-// Instant preview for PERSONAL agents (privacy, scheduling, family care, news, email, travel, stocks, shopping, legal).
+// Instant preview for PERSONAL agents (privacy, scheduling, family care, news, email, travel, stocks, shopping, legal,
+// security, home automation, and the Personal Assistant bundle, whose preview shows every area it covers).
 // A personal agent is not a business website: the preview is the person's own dashboard — what the agent is doing for
 // them, with forms that really work (report a scam, request a removal, add a family member, ask the agent).
 // Run through sanitizeSiteSpec like every preview.
@@ -137,6 +138,25 @@ function modules(agent: string): Partial<Record<SystemCode, Module[]>> {
       form: { key: "add_document", heading: "Add a document or deadline", title: "Add a document", submit: "Add it", success: `Added — ${agent} will summarize it and remind you before the deadline.`, fields: ["document", "kind", "deadline"] },
       automations: [{ trigger: "A deadline or court date is 14 days away", action: "Remind you and list the next steps", needs_approval: false }, { trigger: "A document needs legal advice", action: "Suggest the right kind of NC attorney", needs_approval: false }],
     }],
+    security: [{
+      route: "/alerts", nav: "Alerts", title: "Your home, watched",
+      intro: `${agent} brings every camera, doorbell, lock and alarm into one feed, filters the false alarms and tells you only what matters. Nothing is unlocked or disarmed without you — and emergencies go to 911.`,
+      entity: { key: "alerts", label: "Recent alerts", fields: [f("what", "What happened", "text", true), f("where", "Where"), f("level", "Level", "select", false, ["Info", "Check this", "Urgent"])], demo: [{ what: "Demo: Package delivered", where: "Front door", level: "Info" }, { what: "Demo: Back gate opened at 2:14 a.m.", where: "Backyard", level: "Check this" }] },
+      automations: [{ trigger: "An unusual alert", action: "Text you with the clip and what it likely is", needs_approval: false }],
+    }, {
+      route: "/codes", nav: "Codes", title: "Codes & keys",
+      intro: `Who has a key or code to your home, and temporary codes for guests and contractors that expire on their own.`,
+      entity: { key: "codes", label: "Codes & keys", fields: [f("person", "Person", "text", true), f("access", "Access", "select", false, ["Key", "Permanent code", "Temporary code"]), f("expires", "Expires", "date")], demo: [{ person: "Demo: Dog walker", access: "Temporary code" }, { person: "Demo: Neighbor", access: "Key" }] },
+      form: { key: "add_code", heading: "Give someone access", title: "Request a code", submit: "Request", success: `${agent} will set it up for your approval.`, fields: ["person", "access", "expires"] },
+      automations: [{ trigger: "A temporary code is requested", action: "Create it after you approve", needs_approval: true }],
+    }],
+    home: [{
+      route: "/automations", nav: "Automations", title: "Your automations",
+      intro: `${agent} runs your house on Home Assistant. Describe a routine in plain English; he writes it and shows it to you before it runs.`,
+      entity: { key: "automations", label: "Automations", fields: [f("name", "Automation", "text", true), f("when", "When"), f("status", "Status", "select", false, ["Proposed", "On", "Paused"])], demo: [{ name: "Demo: Porch lights at sunset", when: "Every evening", status: "On" }, { name: "Demo: Leak under the sink", when: "Sensor gets wet", status: "On" }] },
+      form: { key: "new_automation", heading: "Describe an automation", title: "New automation", submit: "Send to Daedalus", success: "Got it — you'll see the automation to approve before it turns on.", fields: ["name", "when"] },
+      automations: [{ trigger: "A new automation is written", action: "Show it to you for approval before enabling", needs_approval: true }, { trigger: "A device goes offline or a battery runs low", action: "Alert you", needs_approval: false }],
+    }],
     shopping: [{
       route: "/list", nav: "List", title: "Your shopping list",
       intro: `${agent} compares prices, watches for deals and checks reviews for the things on your list. Nothing is bought without your OK.`,
@@ -154,7 +174,9 @@ export function buildPersonalSiteSpec(a: Answers): SiteSpec {
   const owner = /family|household/i.test(name) ? name : `${name}`;
   const all = modules(agent);
   // Only the agent's own area (its first system); other systems are shared plumbing, not pages.
-  const mods = (all[(def.systems?.[0] ?? "") as SystemCode] ?? []).slice(0, 5);
+  // A bundle (the Personal Assistant) shows every area it covers.
+  const areas = (def.bundle ? def.systems ?? [] : [def.systems?.[0] ?? ""]) as SystemCode[];
+  const mods = areas.flatMap((c) => all[c] ?? []).slice(0, 5);
   const family = a.addons.some((c) => /family/.test(c));
 
   const home: SiteSection[] = [

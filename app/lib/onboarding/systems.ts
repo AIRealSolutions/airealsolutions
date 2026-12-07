@@ -2,7 +2,7 @@
 
 import type { IndustryDef, Option } from "./catalog-data";
 
-export type SystemCode = "scheduling" | "crm" | "marketing" | "social" | "accounting" | "inbox" | "calendar" | "privacy" | "care" | "news" | "travel" | "investing" | "shopping" | "legal";
+export type SystemCode = "scheduling" | "crm" | "marketing" | "social" | "accounting" | "inbox" | "calendar" | "privacy" | "care" | "news" | "travel" | "investing" | "shopping" | "legal" | "security" | "home";
 
 export const BUSINESS_SYSTEMS: SystemCode[] = ["scheduling", "crm", "marketing", "social", "accounting"];
 
@@ -76,6 +76,16 @@ export const SYSTEMS: SystemDef[] = [
     code: "legal", name: "Legal", icon: "⚖️", question: "How do you handle legal paperwork today?",
     tools: [o("paper", "Paper files"), o("email", "Email folders"), o("cloud", "Google Drive / Dropbox"), o("lawyer", "My lawyer keeps it"), o("none", "Nothing organized")],
     improve: [o("understand", "Understand my documents"), o("deadlines", "Never miss a deadline"), o("one_place", "Everything in one place"), o("find_lawyer", "Find the right lawyer"), o("costs", "Know the costs up front")],
+  },
+  {
+    code: "security", name: "Home security", icon: "🔐", question: "How is your home secured today?",
+    tools: [o("cameras", "Cameras & doorbell"), o("alarm", "A monitored alarm"), o("locks", "Smart locks"), o("diy", "DIY system (SimpliSafe, Ring Alarm)"), o("none", "Nothing yet")],
+    improve: [o("one_feed", "One feed for every device"), o("false_alarms", "Fewer false alarms"), o("codes", "Know who has access"), o("away", "Better coverage when away"), o("accounts", "Safer accounts")],
+  },
+  {
+    code: "home", name: "Smart home", icon: "🏠", question: "How do you control your smart home today?",
+    tools: [o("home_assistant", "Home Assistant"), o("alexa", "Alexa"), o("google", "Google Home"), o("apple", "Apple Home"), o("smartthings", "SmartThings"), o("many_apps", "A different app for everything")],
+    improve: [o("one_app", "One app for everything"), o("automations", "Automations that work"), o("local", "Works without the internet"), o("energy", "Lower energy use"), o("reliable", "Fewer breakages")],
   },
   {
     code: "shopping", name: "Shopping", icon: "🛒", question: "How do you shop today?",

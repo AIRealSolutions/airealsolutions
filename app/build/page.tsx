@@ -37,7 +37,7 @@ export default function BuildPage() {
         >
           <span>
             <span className="product-tag" style={{ background: "#5eead4", color: "#142033" }}>New · Custom onboarding</span>
-            <strong style={{ display: "block", fontSize: "1.2rem", marginTop: "0.4rem" }}>Real estate, financial advising, health care, home repair or construction?</strong>
+            <strong style={{ display: "block", fontSize: "1.2rem", marginTop: "0.4rem" }}>Real estate, investing, financial advising, health care, home repair or construction?</strong>
             <span style={{ opacity: 0.9 }}>Our AI agents read your website and accounts, then design your scheduling, CRM, marketing, social, accounting and customer portal.</span>
           </span>
           <span style={{ fontWeight: 800, color: "#5eead4" }}>Start onboarding →</span>
