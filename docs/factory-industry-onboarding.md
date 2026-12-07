@@ -1,8 +1,8 @@
 # Industry onboarding and personal agentic services
 
 `/onboarding` is the Factory's custom onboarding for **Real Estate, Financial Advising, Health Care, Home Repair Services
-and Construction**, plus a **General** onboarding for any other business, and five **personal agentic services**:
-Privacy Tools, Scheduling Tools, Elderly Family Care, News Tools and Email Management. It builds on the vertical engine
+and Construction**, plus a **General** onboarding for any other business, and eight **personal agentic services**:
+Privacy Tools, Scheduling Tools, Elderly Family Care, News Tools, Email Management, Travel Agent, Stock Agent and Shopping Agent. It builds on the vertical engine
 described in [factory-verticals.md](./factory-verticals.md) (the same `factory_vertical_*` RPCs, the same Factory
 project, preview and workspace).
 
@@ -25,13 +25,16 @@ runs the chat and is named in the AI agent's system prompt.
 | Elderly Family Care | Pia | `/start/family-care` |
 | News Tools | Mercury | `/start/news` |
 | Email Management | Iris | `/start/email` |
+| Travel Agent | Marco | `/start/travel` |
+| Stock Agent | Fortuna | `/start/stocks` |
+| Shopping Agent | Copia | `/start/shopping` |
 
 `/start` lists them all with Cicero. Every start page is static, has its own title and Open Graph tags, and a share box
 that copies the link or sends it by email, text, Facebook or LinkedIn. Typing a group name adds `?ref=<group>&utm_source=<group>`,
 which registration saves with the build, so the Office shows which group each sign-up came from. The old
 `/onboarding/<industry>` pages redirect permanently to `/start/<slug>` (`next.config.ts`).
 
-Personal services (`track: "personal"`) use their own systems (inbox, calendar, privacy, care, news in `systems.ts`),
+Personal services (`track: "personal"`) use their own systems (inbox, calendar, privacy, care, news, travel, investing, shopping in `systems.ts`),
 goals, included packages, personal add-ons (family sharing, text alerts, phone assistant, priority support) and two
 household usage tiers. The wizard switches its wording ("About you", a private portal, no business hours or service area).
 
@@ -106,7 +109,7 @@ Any project can get more agents as a monthly premium service, added from the Off
 (`/office/premium-agents`). Schema and functions: `docs/factory-premium-agents.sql` (migration `factory_premium_agents`).
 
 - `factory_premium_agents`: the catalog, seeded from `PREMIUM_AGENTS` in `catalog-data.ts` by the catalog script: the
-  eleven named specialists (usable on any project) and eight specialties (marketing, SEO, content, CRM, bookkeeping,
+  fourteen named specialists (usable on any project) and eight specialties (marketing, SEO, content, CRM, bookkeeping,
   automation, QA & security, developer).
 - `factory_project_premium_agents`: what each project has, with its own monthly price, name, notes and status
   (`active`, `paused`, `cancelled`); one live copy of an agent per project.

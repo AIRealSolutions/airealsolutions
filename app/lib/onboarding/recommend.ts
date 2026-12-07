@@ -108,6 +108,23 @@ export function opportunities(a: Answers): Opportunity[] {
       if (has(a, "help", "follow_up")) push({ key: "followups", title: "Nothing waiting forever", why: "A waiting-for list with gentle follow-ups.", impact: "medium", packages: ["em_follow_up"] });
       if (has(a, "clutter", "receipts") || has(a, "help", "attachments")) push({ key: "receipts", title: "Receipts ready for tax time", why: "Receipts and bills pulled into one report each month.", impact: "medium", packages: ["em_receipts"] });
       break;
+    case "travel_agent":
+      if (has(a, "help", "disruptions") || has(a, "trips", "business") || has(a, "how_often", "monthly") || has(a, "how_often", "weekly")) push({ key: "disruptions", title: "Help when flights change", why: "Live alerts, rebooking options and compensation claims drafted for you.", impact: "high", packages: ["tr_disruption_help"] });
+      if (has(a, "help", "points") || a.industryAnswers.loyalty?.toString().trim()) push({ key: "points", title: "Make your points go further", why: "Your balances in one place and the best award options for each trip.", impact: "medium", packages: ["tr_points_optimizer"] });
+      if (has(a, "trips", "group") || has(a, "trips", "family")) push({ key: "group", title: "Group trips without the group text", why: "Polls, a shared itinerary and who-owes-what.", impact: "medium", packages: ["tr_group_trips", "family_sharing"] });
+      break;
+    case "stock_agent":
+      push({ key: "one_view", title: "All your accounts in one view", why: "A read-only connection shows your holdings and allocation across brokerages.", impact: "high", packages: ["st_portfolio_sync"] });
+      if (has(a, "help", "earnings")) push({ key: "earnings", title: "Earnings recaps the same day", why: "Reports and calls summarized for the companies you own.", impact: "medium", packages: ["st_earnings_agent"] });
+      if (has(a, "help", "dividends") || has(a, "invest_in", "dividends")) push({ key: "dividends", title: "Dividends and cost basis ready for taxes", why: "Dividend calendar, tax lots and a year-end export.", impact: "medium", packages: ["st_dividends_taxes"] });
+      if (has(a, "experience", "club")) push({ key: "club", title: "A briefing for your investment club", why: "A shared watchlist and a meeting packet each month.", impact: "medium", packages: ["st_club_briefing"] });
+      break;
+    case "shopping_agent":
+      if (has(a, "help", "reviews") || has(a, "shop_for", "electronics")) push({ key: "reviews", title: "Know which reviews to trust", why: "Real pros and cons, fake-review warnings and recall checks.", impact: "medium", packages: ["sh_review_check"] });
+      if (has(a, "help", "restock") || has(a, "shop_for", "household") || has(a, "shop_for", "groceries")) push({ key: "restock", title: "Never run out of the basics", why: "A restock list built from what you use, ready to approve.", impact: "high", packages: ["sh_restock"] });
+      if (has(a, "help", "gifts") || has(a, "shop_for", "gifts")) push({ key: "gifts", title: "Gifts handled ahead of time", why: "A gift calendar with ideas in your budget and order-by reminders.", impact: "medium", packages: ["sh_gifts"] });
+      if (has(a, "help", "subscriptions")) push({ key: "subs", title: "Cut forgotten subscriptions", why: "Every subscription and auto-ship found, with help canceling.", impact: "high", packages: ["sh_subscriptions"] });
+      break;
     case "general":
       if (a.special.trim()) push({ key: "custom", title: "Your custom feature, scoped", why: "We'll design and price what you described before any work starts.", impact: "high", packages: ["gb_custom_feature"] });
       break;

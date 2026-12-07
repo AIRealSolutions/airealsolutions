@@ -2,7 +2,7 @@
 
 import type { IndustryDef, Option } from "./catalog-data";
 
-export type SystemCode = "scheduling" | "crm" | "marketing" | "social" | "accounting" | "inbox" | "calendar" | "privacy" | "care" | "news";
+export type SystemCode = "scheduling" | "crm" | "marketing" | "social" | "accounting" | "inbox" | "calendar" | "privacy" | "care" | "news" | "travel" | "investing" | "shopping";
 
 export const BUSINESS_SYSTEMS: SystemCode[] = ["scheduling", "crm", "marketing", "social", "accounting"];
 
@@ -61,6 +61,21 @@ export const SYSTEMS: SystemDef[] = [
     code: "news", name: "News", icon: "📰", question: "How do you get your news today?",
     tools: [o("tv", "TV & radio"), o("social", "Social media"), o("apps", "News apps & sites"), o("paper", "Newspaper"), o("newsletters", "Email newsletters")],
     improve: [o("less_noise", "Less noise"), o("trusted", "Trusted sources"), o("local", "More local news"), o("alerts", "Alerts on my topics"), o("balanced", "Balanced viewpoints"), o("time", "Less time")],
+  },
+  {
+    code: "travel", name: "Travel", icon: "✈️", question: "How do you plan and book trips today?",
+    tools: [o("airline_sites", "Airline & hotel sites"), o("expedia", "Expedia / Booking.com"), o("google", "Google Flights"), o("agent", "A travel agent"), o("credit_card", "Credit card travel portal")],
+    improve: [o("prices", "Better prices"), o("time", "Less planning time"), o("itinerary", "One itinerary"), o("disruptions", "Help when plans change"), o("points", "Use points well")],
+  },
+  {
+    code: "investing", name: "Investing", icon: "📈", question: "How do you follow your investments today?",
+    tools: [o("broker_app", "My brokerage's app"), o("yahoo", "Yahoo Finance / Google Finance"), o("spreadsheet", "A spreadsheet"), o("tv", "Financial TV & news"), o("advisor", "My advisor's reports")],
+    improve: [o("one_view", "All accounts in one view"), o("alerts", "Timely alerts"), o("plain_english", "Plain-English research"), o("earnings", "Earnings recaps"), o("time", "Less time")],
+  },
+  {
+    code: "shopping", name: "Shopping", icon: "🛒", question: "How do you shop today?",
+    tools: [o("amazon", "Mostly Amazon"), o("big_box", "Big-box stores"), o("in_store", "In store"), o("coupon_apps", "Coupon & cash-back apps"), o("mix", "A mix of everything")],
+    improve: [o("prices", "Lower prices"), o("compare", "Easier comparing"), o("returns", "Returns tracked"), o("restock", "Never run out"), o("subscriptions", "Fewer forgotten subscriptions")],
   },
 ];
 
