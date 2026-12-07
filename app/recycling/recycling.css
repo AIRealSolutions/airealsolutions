@@ -138,3 +138,6 @@
 .yb .yb-subnav a.yb-brand { opacity: 1; font-weight: 800; }
 .yb .yb-subnav .yb-brand span { color: var(--amber); }
 .yb .yb-subnav .spacer { flex: 1; }
+.yb .yb-frame { width: 100%; height: min(70vh, 680px); border: 1px solid var(--line); border-radius: 12px; margin: 0.8rem 0 0.4rem; background: #fff; }
+.yb .pkg:disabled { opacity: 0.6; cursor: not-allowed; }
+.yb .chip:disabled { opacity: 0.6; cursor: not-allowed; }

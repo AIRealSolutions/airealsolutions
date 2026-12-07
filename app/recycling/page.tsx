@@ -21,7 +21,7 @@ const FAQ = [
   },
   {
     q: "What does development cost?",
-    a: "Development is paid in build credits. The wizard shows the estimate for the options you pick before you sign anything, and the Factory reserves credits for each step and refunds any step that fails.",
+    a: "Nothing until you launch. When you like your preview, you pay once for development plus your first month, by card or bank through Stripe. The wizard shows the exact price for the options you pick, and you can add or remove upgrades before or after launch.",
   },
   {
     q: "Will the AI post or change prices on its own?",
@@ -46,11 +46,11 @@ export default function Home() {
           <h1>More sellers. Faster scale house. Better prices for what you ship.</h1>
           <p className="lead">
             {BRAND.name} reads your current website, then designs a system around your yard in about 10 minutes: a website with live prices, accounting, a CRM,
-            social media, market price research and buyer research — plus AI agents if you want them. See a free preview before
-            you spend a dollar.
+            social media, market price research and buyer research — plus AI agents if you want them. Build your site free,
+            and pay only if you love it.
           </p>
           <div className="actions">
-            <a className="btn" href="/recycling/start">Design my system — free</a>
+            <a className="btn" href="/recycling/start">Build my site free</a>
             <a className="btn btn-ghost" href="#how">How it works</a>
           </div>
         </div>
@@ -99,12 +99,12 @@ export default function Home() {
               <p className="note">A snapshot of where your yard is leaving money on the table, and your price estimate.</p>
             </li>
             <li>
-              <h3>Review your free preview</h3>
-              <p className="note">An instant preview right away, then an AI-built version and one revision — free.</p>
+              <h3>Build your site — free</h3>
+              <p className="note">See an instant preview right away, then have AI build your site and revise it once. No card needed.</p>
             </li>
             <li>
-              <h3>Approve and launch</h3>
-              <p className="note">Development is billed in credits only when you approve. Launch on your own domain.</p>
+              <h3>Love it? Launch it</h3>
+              <p className="note">Pay for development and your first month only when you're happy with the preview. Add upgrades any time.</p>
             </li>
           </ol>
           <p style={{ marginTop: "1.5rem" }}>

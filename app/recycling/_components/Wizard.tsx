@@ -445,8 +445,8 @@ export default function Wizard() {
                 </li>
                 <li>You review it and share it with your team.</li>
                 <li>
-                  If you go ahead, development is billed in build credits: about <strong>{credits(est.setup_credits)} ({usd(est.setup_usd)})</strong> for what you
-                  picked, then <strong>{usd(est.monthly_usd)}/month</strong>.
+                  Only if you love it, launch: pay <strong>{usd(est.setup_usd)}</strong> for development plus your first month, then{" "}
+                  <strong>{usd(est.monthly_usd)}/month</strong>. Add or remove upgrades any time before or after.
                 </li>
               </ol>
               {opps.length > 0 && (
@@ -464,8 +464,7 @@ export default function Wizard() {
               <label className="agree">
                 <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
                 <span>
-                  I understand the preview and one revision are free, and any development after that is charged to my account in credits at the rates shown,
-                  only after I approve it.
+                  I understand my preview and one revision are free, and I only pay if I choose to launch, at the prices shown.
                 </span>
               </label>
               {!session ? (
@@ -484,7 +483,7 @@ export default function Wizard() {
                     </p>
                   )}
                   <button className="btn" type="button" disabled={!agree || busy} onClick={submit}>
-                    {busy ? "Creating…" : "Create my free preview"}
+                    {busy ? "Creating…" : "Build my site — free"}
                   </button>
                 </>
               )}
