@@ -6,6 +6,7 @@ import type { Answers } from "./answers";
 import { getIndustry } from "./industries";
 import { labelOf, NOTICE_HOURS, PORTAL_CHANNELS, RESCHEDULE_RULES } from "./systems";
 import { sanitizeSiteSpec, type SiteSection, type SiteSpec } from "../site-spec";
+import { buildPersonalSiteSpec } from "./personal-site-spec";
 
 const item = (title: string, body = "", value = "", points: string[] = []) => ({ title, body, value, points });
 const section = (s: Partial<SiteSection> & Pick<SiteSection, "type">): SiteSection => ({
@@ -15,6 +16,8 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function buildOnboardingSiteSpec(a: Answers): SiteSpec {
   const def = getIndustry(a.industry);
+  // Personal agents get a personal dashboard, not a business website.
+  if (def.track === "personal") return buildPersonalSiteSpec(a);
   const k = a.knowledge;
   const name = (a.brandName || a.businessName).trim() || `Your ${def.short.toLowerCase()} business`;
   const place = a.serviceArea.trim() || [a.city.trim(), a.state.trim()].filter(Boolean).join(", ");
