@@ -2,7 +2,7 @@
 
 import type { IndustryDef, Option } from "./catalog-data";
 
-export type SystemCode = "scheduling" | "crm" | "marketing" | "social" | "accounting" | "inbox" | "calendar" | "privacy" | "care" | "news" | "travel" | "investing" | "shopping";
+export type SystemCode = "scheduling" | "crm" | "marketing" | "social" | "accounting" | "inbox" | "calendar" | "privacy" | "care" | "news" | "travel" | "investing" | "shopping" | "legal";
 
 export const BUSINESS_SYSTEMS: SystemCode[] = ["scheduling", "crm", "marketing", "social", "accounting"];
 
@@ -71,6 +71,11 @@ export const SYSTEMS: SystemDef[] = [
     code: "investing", name: "Investing", icon: "📈", question: "How do you follow your investments today?",
     tools: [o("broker_app", "My brokerage's app"), o("yahoo", "Yahoo Finance / Google Finance"), o("spreadsheet", "A spreadsheet"), o("tv", "Financial TV & news"), o("advisor", "My advisor's reports")],
     improve: [o("one_view", "All accounts in one view"), o("alerts", "Timely alerts"), o("plain_english", "Plain-English research"), o("earnings", "Earnings recaps"), o("time", "Less time")],
+  },
+  {
+    code: "legal", name: "Legal", icon: "⚖️", question: "How do you handle legal paperwork today?",
+    tools: [o("paper", "Paper files"), o("email", "Email folders"), o("cloud", "Google Drive / Dropbox"), o("lawyer", "My lawyer keeps it"), o("none", "Nothing organized")],
+    improve: [o("understand", "Understand my documents"), o("deadlines", "Never miss a deadline"), o("one_place", "Everything in one place"), o("find_lawyer", "Find the right lawyer"), o("costs", "Know the costs up front")],
   },
   {
     code: "shopping", name: "Shopping", icon: "🛒", question: "How do you shop today?",

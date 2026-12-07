@@ -125,6 +125,13 @@ export function opportunities(a: Answers): Opportunity[] {
       if (has(a, "help", "gifts") || has(a, "shop_for", "gifts")) push({ key: "gifts", title: "Gifts handled ahead of time", why: "A gift calendar with ideas in your budget and order-by reminders.", impact: "medium", packages: ["sh_gifts"] });
       if (has(a, "help", "subscriptions")) push({ key: "subs", title: "Cut forgotten subscriptions", why: "Every subscription and auto-ship found, with help canceling.", impact: "high", packages: ["sh_subscriptions"] });
       break;
+    case "legal_agent":
+      if (has(a, "urgency", "court_soon") || has(a, "urgency", "notice")) push({ key: "lawyer_now", title: "Talk to a lawyer this week", why: "With a court date or notice, a licensed attorney can tell you your options; we'll help you find one and bring a one-page summary.", impact: "high", packages: [] });
+      if (has(a, "matters", "contract") || has(a, "matters", "lease") || has(a, "help", "explain")) push({ key: "contracts", title: "Know what you're signing", why: "A clause-by-clause explanation with unusual terms flagged and questions to ask.", impact: "high", packages: ["lg_contract_explainer"] });
+      if (has(a, "matters", "small_claims") || has(a, "matters", "debt")) push({ key: "small_claims", title: "Walk into small claims prepared", why: "Your timeline, evidence and filing checklist organized for magistrate court.", impact: "high", packages: ["lg_small_claims"] });
+      if (has(a, "matters", "estate")) push({ key: "estate", title: "Get the estate papers attorney-ready", why: "What an estate attorney needs, gathered once, plus a family emergency binder.", impact: "medium", packages: ["lg_estate_organizer", "family_sharing"] });
+      if (has(a, "help", "letters")) push({ key: "letters", title: "Letters drafted for your review", why: "Dispute and response letters from your facts, reviewed by you before anything is sent.", impact: "medium", packages: ["lg_letters"] });
+      break;
     case "general":
       if (a.special.trim()) push({ key: "custom", title: "Your custom feature, scoped", why: "We'll design and price what you described before any work starts.", impact: "high", packages: ["gb_custom_feature"] });
       break;

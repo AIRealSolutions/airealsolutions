@@ -4,7 +4,7 @@ import SiteChrome from "../onboarding/_components/SiteChrome";
 
 export const metadata: Metadata = {
   title: { default: "Meet your AI agents | AI Real Solutions", template: "%s | AI Real Solutions" },
-  description: "Specialist AI agents for real estate, financial advising, health care, home repair, construction and small business — plus personal agents for privacy, scheduling, family care, news, email, travel, stocks and shopping. Cicero, our Factory manager, coordinates every build.",
+  description: "Specialist AI agents for real estate, financial advising, health care, home repair, construction and small business — plus personal agents for privacy, scheduling, family care, news, email, travel, stocks, shopping and legal paperwork. Cicero, our Factory manager, coordinates every build.",
 };
 
 // Shareable start pages, one per specialty (see docs/factory-industry-onboarding.md).
