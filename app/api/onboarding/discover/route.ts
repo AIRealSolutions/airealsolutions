@@ -1,9 +1,11 @@
 // POST /api/onboarding/discover { website?, links?: string[], pasted? } → { knowledge }
+// Registered builds only: Authorization: Bearer <customer token> and x-onboarding-build: <build id>.
 // The Discovery agent: reads the business's website, social and other public accounts, and pasted text.
 // Free during onboarding, so it is rate-limited per visitor and cached per set of sources.
 
 import { discover } from "../../../lib/onboarding/server/discover";
 import { rateLimiter } from "../../../lib/onboarding/server/ai";
+import { notRegistered, verifyBuild } from "../../../lib/onboarding/server/registration";
 import type { KnowledgeBase } from "../../../lib/onboarding/knowledge";
 
 export const runtime = "nodejs";
@@ -25,6 +27,8 @@ export async function POST(req: Request) {
   if (!website && !links.length && pasted.trim().length < 20) {
     return Response.json({ error: "Add a website, a social or other account link, or paste some text about your business." }, { status: 400 });
   }
+
+  if (!(await verifyBuild(req, "discovery", { website: website.slice(0, 200), links: links.length, pasted: pasted.length }))) return notRegistered();
 
   const key = JSON.stringify([website.toLowerCase(), [...links].sort(), pasted.trim()]);
   const hit = cache.get(key);

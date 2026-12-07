@@ -16,6 +16,23 @@ workspace).
 
 Every path has the onboarding agent beside the form and can switch industry at any time (answers that still apply are kept).
 
+## Registration and tracking
+
+Every build starts with registration: name, business name, optional phone and an email verified with a 6-digit code
+(Supabase email OTP — the account is created on first use). Signed-in customers only confirm their details. "Start
+over" starts a new build, which is registered again.
+
+- `factory_onboarding_builds`: one row per build: account, contact details, industry, path, where they came from
+  (UTM tags, referrer, landing page), current and furthest step, discovery runs, agent messages, status
+  (`started`, `completed`, or `abandoned` after 3 idle days) and the Factory project it became.
+- `factory_onboarding_events`: the timeline (registered, each step reached, industry switches, discovery runs, agent
+  messages, completed).
+- RPCs: `factory_onboarding_register`, `factory_onboarding_track`, `factory_onboarding_complete` (signed-in users, own
+  builds only) and `factory_admin_onboarding_builds` (admins). Customers can read only their own rows.
+- The AI endpoints only serve registered builds: the browser sends the customer's token and build id, and the endpoint
+  records the activity with `factory_onboarding_track` as that user (401 if the build isn't theirs).
+- Owner view: **Office → Factory → Onboarding builds** (`/office/onboarding-builds`), with filters and CSV export.
+
 ## Steps
 
 1. **Discover**: website, social media, other accounts (Google Business, Zillow, Yelp, Houzz, Healthgrades…) and

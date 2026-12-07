@@ -196,3 +196,4 @@
 .ob .ob-subnav a { display: inline-block; } /* the site's mobile header rule hides nav links */
 @media (max-width: 620px) { .ob .ob-subnav { gap: .7rem; } .ob .ob-subnav .spacer { display: none; } }
 .ob .ob-hero .panel .eyebrow { color: var(--muted); }
+.ob .register .eyebrow { color: var(--brand); }

@@ -1,10 +1,12 @@
 // POST /api/onboarding/agent { answers, step, messages: [{ role, text }] } → { reply, updates, step, method }
+// Registered builds only: Authorization: Bearer <customer token> and x-onboarding-build: <build id>.
 // The onboarding agent. Answers are re-validated here (restoreAnswers) and every update the agent makes is validated
 // (applyUpdates); the browser applies the returned updates with the same function.
 
 import { restoreAnswers, STEPS } from "../../../lib/onboarding/answers";
 import { agentTurn, basicReply, type ChatTurn } from "../../../lib/onboarding/server/agent";
 import { AiError, rateLimiter } from "../../../lib/onboarding/server/ai";
+import { notRegistered, verifyBuild } from "../../../lib/onboarding/server/registration";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -20,6 +22,7 @@ export async function POST(req: Request) {
     .map((m) => ({ role: m.role === "assistant" ? ("assistant" as const) : ("user" as const), text: m.text.slice(0, 4000) }))
     .slice(-24);
   if (!messages.length || messages[messages.length - 1].role !== "user") return Response.json({ error: "Send a message." }, { status: 400 });
+  if (!(await verifyBuild(req, "agent", { step }))) return notRegistered();
   if (!allow(req)) return Response.json({ error: "You've sent a lot of messages. Take a short break and try again." }, { status: 429 });
 
   try {

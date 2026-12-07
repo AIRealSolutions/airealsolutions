@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { STEPS, type AgentUpdate, type Answers } from "../../lib/onboarding/answers";
 import type { IndustryDef } from "../../lib/onboarding/industries";
+import { authedFetch, type GetAuth } from "./authed-fetch";
 
 type Msg = { role: "user" | "assistant"; text: string; saved?: string[] };
 type AgentResponse = { reply?: string; updates?: AgentUpdate[]; step?: number | null; error?: string };
@@ -23,8 +24,10 @@ const SUGGESTIONS: Record<number, string[]> = {
  * `main` puts the chat first (the "start with the onboarding agent" path); otherwise it sits beside the form.
  */
 export default function AgentChat({
-  answers, step, def, main, onUpdates,
+  answers, step, def, main, onUpdates, getAuth, onAuthLost,
 }: {
+  getAuth: GetAuth;
+  onAuthLost: () => void;
   answers: Answers;
   step: number;
   def: IndustryDef;
@@ -51,9 +54,8 @@ export default function AgentChat({
     setText("");
     setBusy(true);
     try {
-      const res = await fetch("/api/onboarding/agent", {
+      const res = await authedFetch(getAuth, onAuthLost, "/api/onboarding/agent", {
         method: "POST",
-        headers: { "content-type": "application/json" },
         body: JSON.stringify({ answers, step, messages: history.slice(1).map((m) => ({ role: m.role, text: m.text })) }),
       });
       const data = (await res.json().catch(() => ({}))) as AgentResponse;

@@ -20,6 +20,7 @@ import SignIn from "../../recycling/_components/SignIn";
 import AgentChat from "./AgentChat";
 import DiscoverPanel from "./DiscoverPanel";
 import PortalPreview from "./PortalPreview";
+import Register, { type Registration } from "./Register";
 
 const DRAFT_KEY = "airealsolutions.onboarding.draft.v1";
 const BASIC_CODES = BASIC_ADDONS.map((p) => p.code);
@@ -140,6 +141,8 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // The registered build these answers belong to (factory_onboarding_builds) and the account that registered it.
+  const [build, setBuild] = useState<{ id: string; owner: string } | null>(null);
   const aRef = useRef(a);
   aRef.current = a;
 
@@ -160,6 +163,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
         setA(draft);
         setStep(s);
         setMaxStep(Math.max(s, Number.isInteger(d.maxStep) ? Math.min(d.maxStep, STEPS.length - 1) : 0));
+        if (d.build && typeof d.build.id === "string" && typeof d.build.owner === "string") setBuild({ id: d.build.id, owner: d.build.owner });
       }
     } catch {
       /* ignore a bad draft */
@@ -173,11 +177,52 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ answers: a, step, maxStep }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ answers: a, step, maxStep, build }));
     } catch {
       /* storage full or blocked */
     }
-  }, [a, step, maxStep, loaded]);
+  }, [a, step, maxStep, build, loaded]);
+
+  const registered = !!(session && build && build.owner === session.user.id);
+
+  // Tracking: every step reached and every industry switch is recorded on the build.
+  function track(event: "step" | "industry", detail: Record<string, unknown>) {
+    if (!registered || !build) return;
+    loadSession()
+      .then((s) => s && rpc<boolean>("factory_onboarding_track", { p_build: build.id, p_event: event, p_detail: detail }, s))
+      .then((ok) => { if (ok === false) setBuild(null); })
+      .catch(() => { /* tracking never blocks onboarding */ });
+  }
+  useEffect(() => {
+    if (registered) track("step", { step });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, registered]);
+  const lastIndustry = useRef(a.industry);
+  useEffect(() => {
+    if (lastIndustry.current === a.industry) return;
+    lastIndustry.current = a.industry;
+    track("industry", { industry: a.industry });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a.industry]);
+
+  /** Credentials for the AI endpoints: they only serve registered builds. */
+  async function getAuth() {
+    const s = await loadSession();
+    if (!s || !build || build.owner !== s.user.id) return null;
+    return { token: s.access_token, buildId: build.id };
+  }
+
+  function onRegistered(buildId: string, r: Registration, s: Session) {
+    setBuild({ id: buildId, owner: s.user.id });
+    lastIndustry.current = aRef.current.industry;
+    setA((p) => ({
+      ...p,
+      contactName: r.contactName.trim(),
+      businessName: p.businessName.trim() || r.businessName.trim(),
+      phone: p.phone.trim() || r.phone.trim(),
+      contactEmail: p.contactEmail.trim() || s.user.email || "",
+    }));
+  }
 
   // Prices for the current industry (database, else built-in).
   useEffect(() => {
@@ -249,6 +294,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
     setA(emptyAnswers(startIndustry, startPath));
     setStep(0);
     setMaxStep(0);
+    setBuild(null); // a new build is registered again
   }
 
   async function submit() {
@@ -280,6 +326,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
         },
         session,
       );
+      if (build) await rpc("factory_onboarding_complete", { p_build: build.id, p_project: result.project_id }, session).catch(() => null);
       try {
         localStorage.removeItem(DRAFT_KEY);
       } catch {
@@ -293,6 +340,37 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
   }
 
   const theme = { "--brand": a.primaryColor || def.color, "--accent": a.accentColor || def.accent } as React.CSSProperties;
+
+  if (!loaded) return <div className="center"><p className="note">Loading…</p></div>;
+
+  if (!registered) {
+    return (
+      <div className="wizard themed" style={theme}>
+        <Register
+          key={session?.user.id ?? "anon"}
+          def={def}
+          path={a.path}
+          session={session}
+          initial={{ contactName: a.contactName, businessName: a.businessName, phone: a.phone }}
+          onSession={setSession}
+          onRegistered={(id, r) => loadSession().then((s) => s && onRegistered(id, r, s))}
+        />
+        <aside className="sidebar">
+          <div className="panel">
+            <strong>What you&apos;ll build</strong>
+            <ul className="note" style={{ paddingLeft: "1.1rem", margin: ".5rem 0 0" }}>
+              <li>A knowledge base from your website, social media and accounts</li>
+              <li>Scheduling, CRM, marketing, social media and accounting, designed for {a.industry === "general" ? "your business" : def.short.toLowerCase()}</li>
+              <li>A customer portal for requests, messages and schedule changes</li>
+              <li>An onboarding agent to help with every question</li>
+              <li>A free preview of your site and portal</li>
+            </ul>
+            <p className="free-badge">{catalog.plan ? `${catalog.plan.name} from ${usd(catalog.plan.monthly_price_cents / 100)}/month after launch. ` : ""}Onboarding and your preview are free.</p>
+          </div>
+        </aside>
+      </div>
+    );
+  }
 
   return (
     <div className={`wizard themed${agentFirst ? " agent-first" : ""}`} style={theme}>
@@ -324,7 +402,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
                   ? "Chat with the onboarding agent, or point it at your website and accounts below. Everything it learns fills in the next steps."
                   : "We start from what you already have. Then we ask the questions that matter for your business and design your scheduling, CRM, marketing, social media, accounting and customer portal together."}
               </p>
-              <DiscoverPanel a={a} set={set} onKnowledge={onKnowledge} onSwitch={changeIndustry} />
+              <DiscoverPanel a={a} set={set} onKnowledge={onKnowledge} onSwitch={changeIndustry} getAuth={getAuth} onAuthLost={() => setBuild(null)} />
             </>
           )}
 
@@ -543,7 +621,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
       </div>
 
       <aside className="sidebar">
-        <AgentChat answers={a} step={step} def={def} main={agentFirst} onUpdates={onAgentUpdates} />
+        <AgentChat answers={a} step={step} def={def} main={agentFirst} onUpdates={onAgentUpdates} getAuth={getAuth} onAuthLost={() => setBuild(null)} />
         <div className="panel">
           <strong>Your estimate</strong>
           <div className="sum-row"><span>{catalog.plan?.name ?? "Plan"}</span><span>{usd(est.plan_monthly_usd)}/mo</span></div>

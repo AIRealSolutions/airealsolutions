@@ -58,6 +58,8 @@ export const OFFICE_MODULES: OfficeModule[] = [
     summary: "Everything being built in the Software Factory.", bullets: [] },
   { slug: "factory-accounts", label: "Accounts & credits", group: "Factory", phase: 0, ready: true,
     summary: "Factory customer accounts, promotions and credits.", bullets: [] },
+  { slug: "onboarding-builds", label: "Onboarding builds", group: "Factory", phase: 0, ready: true,
+    summary: "Every registered onboarding build, its progress and the project it became.", bullets: [] },
   { slug: "factory-connections", label: "Connections", group: "Factory", phase: 0, ready: true,
     summary: "Google, GitHub, Vercel and Supabase accounts.", bullets: [] },
   { slug: "studio", label: "Content Studio", group: "Grow", phase: 6, ready: true,

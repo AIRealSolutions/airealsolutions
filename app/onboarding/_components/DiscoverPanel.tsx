@@ -4,18 +4,21 @@ import { useState } from "react";
 import type { Answers, Change } from "../../lib/onboarding/answers";
 import { getIndustry } from "../../lib/onboarding/industries";
 import { knowledgeCount, type KnowledgeBase } from "../../lib/onboarding/knowledge";
+import { authedFetch, type GetAuth } from "./authed-fetch";
 
 type Props = {
   a: Answers;
   set: <K extends keyof Answers>(key: K, value: Answers[K]) => void;
   onKnowledge: (k: KnowledgeBase) => Change[];
   onSwitch: (industry: string) => void;
+  getAuth: GetAuth;
+  onAuthLost: () => void;
 };
 
 const lines = (s: string) => s.split(/[\s,]+/).map((x) => x.trim()).filter((x) => x.length > 3);
 
 /** Step 1: point the Discovery agent at what the business already has, then review what it found. */
-export default function DiscoverPanel({ a, set, onKnowledge, onSwitch }: Props) {
+export default function DiscoverPanel({ a, set, onKnowledge, onSwitch, getAuth, onAuthLost }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [changes, setChanges] = useState<Change[] | null>(null);
@@ -26,9 +29,8 @@ export default function DiscoverPanel({ a, set, onKnowledge, onSwitch }: Props) 
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/onboarding/discover", {
+      const res = await authedFetch(getAuth, onAuthLost, "/api/onboarding/discover", {
         method: "POST",
-        headers: { "content-type": "application/json" },
         body: JSON.stringify({ website: a.website, links: [...lines(a.socialLinks), ...lines(a.otherLinks)], pasted: a.pastedKnowledge }),
       });
       const data = (await res.json().catch(() => ({}))) as { knowledge?: KnowledgeBase; error?: string };
