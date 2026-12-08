@@ -1,4 +1,4 @@
-// Site Spec route: approved Product Synthesis -> Site Spec (draft, versioned) for the instant preview.
+// Site Spec route: approved Product Synthesis + latest architecture -> Site Spec (draft, versioned) for the instant preview.
 // POST { project: "<slug>", mode?: "ai" | "template" } with the Factory session as `Authorization: Bearer <jwt>`.
 // "ai" runs the Site Agent and spends the caller's Factory Credits; "template" is free and needs no AI key.
 import { runSiteAgent, type SiteContext } from "../../../lib/agents/site-agent";
@@ -45,6 +45,14 @@ export async function POST(request: Request) {
     const synthesis = syntheses[0];
     if (!synthesis) throw new HttpError(400, "Approve a Product Synthesis first. The Site Spec is built from the approved version.");
 
+    // The latest saved architecture (Architecture station); the Site Agent follows it where it differs from the synthesis.
+    const architectures = await userRest<{ content: Record<string, unknown>; created_at: string }[]>(
+      user,
+      `factory_artifacts?project_id=eq.${project.id}&artifact_type=eq.architecture&select=content,created_at&order=created_at.desc&limit=1`,
+    ).catch(() => []);
+    const architecture = architectures[0]?.content ?? null;
+    const architectureVersion = architecture && Number(architecture.version) ? Number(architecture.version) : null;
+
     const previousRows = await userRest<SpecRow[]>(
       user,
       `factory_site_specs?project_id=eq.${project.id}&select=version,content&order=version.desc&limit=1`,
@@ -75,7 +83,7 @@ export async function POST(request: Request) {
       const econ = economics[0]
         ? Object.fromEntries(Object.entries(economics[0]).filter(([k]) => !["project_id", "created_at", "updated_at"].includes(k)))
         : null;
-      const result = await runSiteAgent({ project: projectInfo, synthesis: synthesis.content, economics: econ, previous }, { model, effort, prices });
+      const result = await runSiteAgent({ project: projectInfo, synthesis: synthesis.content, architecture, economics: econ, previous }, { model, effort, prices });
       const row = await saveSpec(user, project.id, { version, content: result.spec, source: "site_agent", model: result.model, agent_run_id: runId, synthesis_version: synthesis.version });
 
       await serviceRpc("factory_agent_run_settle", {
@@ -87,9 +95,9 @@ export async function POST(request: Request) {
         p_cost_micros: result.costMicros,
         p_credits_charged: credits,
         p_result_summary: `Site Spec v${version} drafted`,
-        p_metadata: { site_spec_id: row.id, version, effort, model_source: source, fell_back: result.fellBack, duration_ms: Date.now() - started, usage: result.usage },
+        p_metadata: { site_spec_id: row.id, version, architecture_version: architectureVersion, effort, model_source: source, fell_back: result.fellBack, duration_ms: Date.now() - started, usage: result.usage },
       });
-      await projectEvent(user, project.id, "site_spec.generated", { version, source: "site_agent", agent_run_id: runId, model: result.model, credits });
+      await projectEvent(user, project.id, "site_spec.generated", { version, source: "site_agent", agent_run_id: runId, model: result.model, credits, architecture_version: architectureVersion });
       return Response.json({ spec: row, run: { id: runId, model: result.model, credits, costUsd: result.costMicros / 1_000_000, fellBack: result.fellBack } });
     } catch (e) {
       await serviceRpc("factory_agent_run_settle", {

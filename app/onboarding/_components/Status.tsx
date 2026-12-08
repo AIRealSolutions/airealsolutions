@@ -111,7 +111,7 @@ export default function Status() {
       title: "AI preview — free, plus one revision",
       body: (
         <>
-          In your workspace, our agents turn your answers into a product plan (approve it), then build the AI preview of your site. Approve the version you like.
+          In your workspace, follow the build progress board: our agents turn your answers into a product plan (approve it), design the architecture (approve it), then build the AI preview of your site from both. Approve the version you like.
           <span className="meter" aria-hidden><i style={{ width: `${freeRuns ? (Math.min(st.site_spec_runs_used, freeRuns) / freeRuns) * 100 : 100}%` }} /></span>
           <span className="note">
             {st.free_phase
