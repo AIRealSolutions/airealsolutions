@@ -452,3 +452,28 @@ a.feedTitle:hover{color:var(--brand);text-decoration:underline}
 .docArea{width:100%;border:1px solid #cfd7e3;border-radius:12px;background:#fbfcfe;color:var(--ink);padding:12px 14px;font:.9rem/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;resize:vertical}
 @media(max-width:980px){.assistantLayout{grid-template-columns:1fr}.chatLog{max-height:none}}
 @media(max-width:520px){.chatForm{flex-direction:column;align-items:stretch}.chatUser,.chatBot{max-width:100%}}
+/* Compartments: one menu row per department; the one you're in opens to show its pages,
+   and its pages repeat as tabs across the top of the content. */
+.nav:has(.comp){gap:3px}
+.comp{border-radius:12px}
+.compCurrent{background:rgba(255,255,255,.05)}
+.compHead{display:flex;align-items:center}
+.nav a.compRow,.nav .compHead a.compRow{flex:1;font-weight:700;color:#e8eef7}
+.compCurrent .compHead a.compRow{color:#fff}
+.compToggle{display:flex;align-items:center;gap:6px;background:none;border:0;color:#7f93b3;cursor:pointer;padding:8px 10px;border-radius:10px;font-size:.8rem}
+.compToggle:hover{background:rgba(255,255,255,.07);color:#fff}
+.compToggle small{font-size:.66rem;border:1px solid rgba(255,255,255,.15);border-radius:99px;padding:1px 6px}
+.compPages{display:grid;gap:1px;padding:2px 0 8px 12px;margin-left:10px;border-left:1px solid rgba(255,255,255,.12)}
+.compPages a{font-size:.88rem!important;padding:6px 10px!important}
+.compTabs{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:14px 32px 0;max-width:1240px}
+.compTabs>span{font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:800;margin-right:8px}
+.compTabs a{padding:7px 14px;border-radius:99px;font-size:.88rem;color:var(--ink);background:#fff;border:1px solid var(--line)}
+.compTabs a:hover{border-color:var(--brand)}
+.compTabs a.compTabActive{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+@media(max-width:900px){
+  .comp,.compCurrent{background:none}
+  .compToggle,.compPages{display:none}
+  .compTabs{flex-wrap:nowrap;overflow-x:auto;padding:12px 16px 0;scrollbar-width:none}
+  .compTabs a{white-space:nowrap}
+}
+@media(max-width:900px){.compCurrent .compHead a.compRow{background:var(--brand)}}
