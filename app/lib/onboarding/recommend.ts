@@ -201,6 +201,48 @@ export function opportunities(a: Answers): Opportunity[] {
       if (has(a, "services", "design_install") || has(a, "services", "hardscape")) push({ key: "design", title: "Install estimates signed online", why: "Measurements, takeoffs and good-better-best proposals with a deposit.", impact: "high", packages: ["ls_design_estimates"] });
       if (has(a, "services", "treatments")) push({ key: "applications", title: "Application records ready for inspection", why: "Every treatment logged with product, rate and license.", impact: "medium", packages: ["ls_application_log"] });
       break;
+    case "sales_rep":
+      push({ key: "reorders", title: "Catch every reorder", why: "Each account's buying rhythm is watched, so you call before they run out.", impact: "high", packages: ["sr_reorder_agent"] });
+      if (has(a, "sellModel", "indep_rep") || has(a, "sellModel", "company_rep")) {
+        push({ key: "commissions", title: "Get paid every commission you earned", why: "Orders matched against manufacturer statements, short-pays flagged.", impact: "high", packages: ["sr_commission_tracker"] });
+        push({ key: "routes", title: "Cover the territory in fewer miles", why: "Weekly calls planned by area, with overdue accounts first.", impact: "medium", packages: ["sr_route_planner"] });
+      }
+      push({ key: "ordering", title: "Let accounts order without calling", why: "A catalog with their pricing, routed to the right manufacturer.", impact: "medium", packages: ["sr_order_portal"] });
+      if (has(a, "sellModel", "direct_sales")) push({ key: "events", title: "Fuller parties and demos", why: "RSVPs, host rewards and follow-up for everyone who came.", impact: "high", packages: ["sr_event_manager"] });
+      break;
+    case "retail_store":
+      push({ key: "in_stock", title: "Show what's on the shelf online", why: "One inventory for the register and website, so shoppers see what's in stock.", impact: "high", packages: ["rt_pos_sync", "rt_local_pickup"] });
+      push({ key: "loyalty", title: "Bring shoppers back", why: "Points, VIP tiers and birthday rewards tied to the register.", impact: "high", packages: ["rt_loyalty"] });
+      push({ key: "reorders", title: "Never run out of best sellers", why: "Draft purchase orders before the shelf is empty.", impact: "medium", packages: ["rt_reorder_alerts"] });
+      if (!has(a, "events", "never")) push({ key: "events", title: "Fill the store for every event", why: "Event pages, RSVPs, reminders and posts.", impact: "medium", packages: ["rt_event_promoter"] });
+      break;
+    case "pet_sitting":
+      push({ key: "reports", title: "Visit reports owners love", why: "Check-ins, photos and a note after every visit, sent automatically.", impact: "high", packages: ["ps_visit_reports"] });
+      push({ key: "onboarding", title: "New clients ready before the first visit", why: "Meet-and-greet booking, signed agreements and vaccine records online.", impact: "medium", packages: ["ps_meet_greet", "ps_pet_profiles"] });
+      if (has(a, "holidays", "overbooked") || has(a, "holidays", "full")) push({ key: "holidays", title: "Holidays booked early, cancellations refilled", why: "Holiday rates, early windows and a waitlist.", impact: "high", packages: ["ps_holiday_planner"] });
+      if (!has(a, "team", "solo")) push({ key: "sitters", title: "Sitters scheduled and paid without spreadsheets", why: "Visits by area and availability, with pay calculated.", impact: "high", packages: ["ps_sitter_schedule"] });
+      break;
+    case "consignment":
+      push({ key: "portal", title: "Stop the \"what sold?\" calls", why: "Consignors check items, sales and balance themselves.", impact: "high", packages: ["cs_consignor_portal"] });
+      push({ key: "intake", title: "Intake in half the time", why: "Photo intake, suggested prices and printed tags.", impact: "high", packages: ["cs_intake_tags"] });
+      push({ key: "markdowns", title: "Inventory that keeps moving", why: "Markdowns by age and expiration notices sent for you.", impact: "medium", packages: ["cs_markdowns"] });
+      push({ key: "online", title: "Sell your best pieces online too", why: "One-click listings, held when they sell in store.", impact: "medium", packages: ["cs_online_listings"] });
+      push({ key: "payouts", title: "Payouts and 1099s that add up", why: "Splits, payouts and year-end totals by consignor.", impact: "medium", packages: ["cs_payout_ledger"] });
+      break;
+    case "ecommerce":
+      push({ key: "carts", title: "Recover abandoned carts", why: "Reminders in your voice bring back shoppers who almost bought.", impact: "high", packages: ["es_cart_recovery"] });
+      if (((a.industryAnswers.platforms as string[] | undefined) ?? []).filter((x) => x !== "none").length > 1) push({ key: "inventory", title: "Never oversell again", why: "One inventory across your site and every marketplace.", impact: "high", packages: ["es_inventory_sync"] });
+      if (has(a, "fulfillment", "self") || has(a, "fulfillment", "mix")) push({ key: "shipping", title: "Ship without copy-and-paste", why: "Labels, slips and tracking updates, with order-status questions answered.", impact: "high", packages: ["es_shipping"] });
+      if (has(a, "goal", "launch") || has(a, "goal", "conversion")) push({ key: "pages", title: "Product pages that sell", why: "Descriptions and SEO titles drafted from your notes.", impact: "medium", packages: ["es_product_pages"] });
+      if (has(a, "goal", "repeat")) push({ key: "subscriptions", title: "Turn buyers into subscribers", why: "Subscribe-and-save and reorder reminders.", impact: "high", packages: ["es_subscriptions"] });
+      break;
+    case "social_builder":
+      push({ key: "content", title: "A full calendar without the grind", why: "A month of posts for every platform, drafted for your approval.", impact: "high", packages: ["sm_content_engine"] });
+      push({ key: "inbox", title: "Turn comments and DMs into leads", why: "Common replies handled in your voice, leads tagged for follow-up.", impact: "medium", packages: ["sm_inbox_agent"] });
+      if (has(a, "monetize", "brand_deals")) push({ key: "deals", title: "Brand deals run like a business", why: "Rates, contracts, deliverables and disclosures in one place.", impact: "high", packages: ["sm_brand_deals"] });
+      if (has(a, "role", "manager")) push({ key: "reports", title: "Client reports in minutes", why: "Branded monthly reports for every client.", impact: "high", packages: ["sm_client_reports"] });
+      if (has(a, "platforms", "youtube") || has(a, "platforms", "tiktok")) push({ key: "repurpose", title: "One video, every platform", why: "Long videos cut into captioned shorts and carousels.", impact: "medium", packages: ["sm_repurpose"] });
+      break;
     case "general":
       if (a.special.trim()) push({ key: "custom", title: "Your custom feature, scoped", why: "We'll design and price what you described before any work starts.", impact: "high", packages: ["gb_custom_feature"] });
       break;
