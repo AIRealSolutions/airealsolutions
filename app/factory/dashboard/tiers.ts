@@ -1,6 +1,6 @@
 // Client-facing package line-up shown on the My Factory "Plan & Billing" tab.
-// Display only: checkout still runs on factory_plans in Supabase. When those rows are migrated to
-// these codes, the dashboard highlights the client's current tier automatically (matched on `code`).
+// The same codes, prices and limits are rows in public.factory_plans (migration `factory_tiers`,
+// docs/factory-tiers.sql): keep the two in step. A client's current tier is matched on `code`.
 
 export type Tier = {
   code: string;
