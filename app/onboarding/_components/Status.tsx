@@ -108,17 +108,17 @@ export default function Status() {
       actions: <a className="btn btn-small btn-ghost" href={preview(1)} target="_blank" rel="noreferrer">Open instant preview</a>,
     },
     {
-      title: "AI preview — free, plus one revision",
+      title: st.free_phase ? "AI preview — free, plus one revision" : "AI preview",
       body: (
         <>
           In your workspace, follow the build progress board: our agents turn your answers into a product plan (approve it), design the architecture (approve it), then build the AI preview of your site from both. Approve the version you like.
           <span className="meter" aria-hidden><i style={{ width: `${freeRuns ? (Math.min(st.site_spec_runs_used, freeRuns) / freeRuns) * 100 : 100}%` }} /></span>
           <span className="note">
             {st.free_phase
-              ? `${freeLeft} of ${freeRuns} free AI previews left.`
+              ? `${freeLeft} of ${freeRuns} free AI previews left on this project.`
               : st.site_spec_runs_used >= freeRuns && freeRuns > 0
-                ? "Free previews used. Further revisions are charged in credits."
-                : "This project isn't in a free phase; AI runs are charged in credits."}
+                ? "Free AI previews used. Each further AI run is charged in credits; the workspace shows the cost on the button first."
+                : "AI runs on this project are charged in credits (it isn't one of your account's first two free projects, or it already has its own repository). The workspace shows the cost on each button first."}
           </span>
         </>
       ),

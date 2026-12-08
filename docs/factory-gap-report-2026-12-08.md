@@ -143,13 +143,16 @@ draft's build belongs to another account.
 
 ### F10: Free-preview and credit wording doesn't match the rules (customer-facing)
 
-- The onboarding status page promises an "AI preview — free, plus one revision", and each vertical carries
-  `free_site_spec_runs = 2`. **Neither is enforced.** AI runs are free only while a project is one of the account's
-  2 free projects and has no GitHub repo. Spencer Family was a 3rd+ project, so its plan cost 150 credits and each
-  AI preview cost 250.
+- The free AI runs **are** enforced: `private.factory_project_free_phase` caps them at 3 AI plans and 2 AI previews per
+  project (`factory_vertical_free_cap_reached`). But they apply only to an account's first 2 projects, until the
+  project gets its GitHub repo. A 3rd+ project costs 50 credits to start and every AI run is charged. Spencer Family
+  was a 3rd+ project, so its plan cost 150 credits and each AI preview cost 250. (An earlier draft of this report said
+  the cap wasn't enforced; that was wrong.)
+- The problem was the wording: the onboarding review step, its consent checkbox, the status page and the onboarding
+  agent all promised the AI preview "free" with no conditions, and nothing showed a cost before an AI run.
 - Correction to an earlier message in this session: I told you Spencer Family was in its free phase. It wasn't.
-- Fix: make one rule (either enforce *N* free AI previews per project, or say plainly "AI previews cost 250 credits;
-  free on your first 2 projects") and show the cost on every AI button before it runs.
+- **Fixed (step 1):** the wording now states these rules, and the AI buttons show "(free)" or "(N credits)", priced
+  by the same server code that charges for the run.
 
 ### F07: No checks on `main`
 
@@ -174,6 +177,14 @@ Add a GitHub Actions workflow running `tsc --noEmit` and `next build` on pull re
 | Independent QA and release gates | Missing for customer products. The starter template has tests, but nothing runs them for a project. |
 | Factory Command Center | Partial (`/factory/admin`, `/office/onboarding-builds`; no build or agent operations views) |
 | CI on the platform repo | Missing |
+
+## Progress
+
+| Step | Status |
+|---|---|
+| 1. F10 wording and onboarding-draft privacy fix | **Done.** Drafts are cleared on sign-out, and when a different account signs in or starts a build. Tested in a browser. |
+| 2. F07 CI workflow | **Done.** `.github/workflows/ci.yml` runs platform typecheck and build, plus starter typecheck, unit tests and build. |
+| 3. `office_reminder_renotify` search path | **Done.** Migration `office_reminder_renotify_search_path`; trigger verified in a rolled-back transaction. |
 
 ## Recommended next increments (in order)
 

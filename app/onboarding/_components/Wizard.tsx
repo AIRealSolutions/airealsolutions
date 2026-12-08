@@ -148,6 +148,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
 
   // Restore a draft (moving it to the industry/path in the link if they differ) and the session.
   useEffect(() => {
+    let draftOwner: string | null = null;
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
@@ -164,11 +165,16 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
         setStep(s);
         setMaxStep(Math.max(s, Number.isInteger(d.maxStep) ? Math.min(d.maxStep, STEPS.length - 1) : 0));
         if (d.build && typeof d.build.id === "string" && typeof d.build.owner === "string") setBuild({ id: d.build.id, owner: d.build.owner });
+        draftOwner = typeof d.build?.owner === "string" ? d.build.owner : null;
       }
     } catch {
       /* ignore a bad draft */
     }
-    loadSession().then(setSession);
+    loadSession().then((s) => {
+      // Privacy: never show one account's onboarding answers to another account on the same browser.
+      if (s && draftOwner && draftOwner !== s.user.id) clearDraft();
+      setSession(s);
+    });
     setLoaded(true);
     // Runs once: the link only seeds the starting point.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -212,16 +218,45 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
     return { token: s.access_token, buildId: build.id };
   }
 
+  /** Forget the onboarding answers on this browser (sign-out, or a draft that belongs to another account). */
+  function clearDraft() {
+    setA(emptyAnswers(startIndustry, startPath));
+    setStep(0);
+    setMaxStep(0);
+    setBuild(null);
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Signing out on purpose also clears this browser's onboarding answers, for shared computers. */
+  function signOut() {
+    saveSession(null);
+    setSession(null);
+    clearDraft();
+  }
+
   function onRegistered(buildId: string, r: Registration, s: Session) {
+    // Answers left by a different account's build don't carry over into this account's new build.
+    const foreign = !!(build && build.owner !== s.user.id);
+    if (foreign) {
+      setStep(0);
+      setMaxStep(0);
+    }
     setBuild({ id: buildId, owner: s.user.id });
     lastIndustry.current = aRef.current.industry;
-    setA((p) => ({
+    setA((prev) => {
+      const p = foreign ? emptyAnswers(prev.industry, prev.path) : prev;
+      return {
       ...p,
       contactName: r.contactName.trim(),
       businessName: p.businessName.trim() || r.businessName.trim(),
       phone: p.phone.trim() || r.phone.trim(),
-      contactEmail: p.contactEmail.trim() || s.user.email || "",
-    }));
+        contactEmail: p.contactEmail.trim() || s.user.email || "",
+      };
+    });
   }
 
   // Prices for the current industry (database, else built-in).
@@ -360,6 +395,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
           session={session}
           initial={{ contactName: a.contactName, businessName: a.businessName, phone: a.phone }}
           onSession={setSession}
+          onSignOut={signOut}
           onRegistered={(id, r) => loadSession().then((s) => s && onRegistered(id, r, s))}
         />
         <aside className="sidebar">
@@ -602,7 +638,10 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
           {step === 7 && (
             <>
               <h2>Review and create your preview</h2>
-              <p className="sub">We create your project, an opportunity snapshot, a build brief and an instant preview of your site and portal — free.</p>
+              <p className="sub">
+                We create your project, an opportunity snapshot, a build brief and an instant preview of your site and portal.
+                {allowance ? (allowance.free_left > 0 ? " This is free on your account's first two projects." : ` Your two free projects are used, so this one costs ${allowance.next_cost} credits to start.`) : " Your account's first two projects are free to start."}
+              </p>
               <div className="card" style={{ boxShadow: "none" }}>
                 <p style={{ color: "var(--ink)" }}><strong>{a.businessName || "Your business"}</strong> — {summaryLine(a)}</p>
                 <ul>
@@ -621,7 +660,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
                 <>
                   <p className="note" style={{ marginTop: "1rem" }}>
                     Signed in{session.user.email ? ` as ${session.user.email}` : ""}.{" "}
-                    <button type="button" className="chip" onClick={() => { saveSession(null); setSession(null); }}>Sign out</button>
+                    <button type="button" className="chip" onClick={signOut}>Sign out</button>
                   </p>
                   {allowance && (
                     <p className="free-badge">
@@ -632,7 +671,11 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
                   )}
                   <label className="agree">
                     <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-                    <span>I understand the preview is free, development is billed in credits only after I approve it, and prices are estimates until then.</span>
+                    <span>
+                      {allowance && allowance.free_left === 0
+                        ? `I understand starting this project costs ${allowance.next_cost} credits and its AI runs (product plan and AI preview) are charged in credits, development is billed only after I approve it, and prices are estimates until then.`
+                        : "I understand the instant preview, AI plan and AI preview with one revision are free on this project, development is billed in credits only after I approve it, and prices are estimates until then."}
+                    </span>
                   </label>
                   <button className="btn" type="button" disabled={!agree || busy} onClick={submit}>{busy ? "Creating…" : "Create my project and preview"}</button>
                 </>

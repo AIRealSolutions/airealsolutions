@@ -15,7 +15,7 @@ export default function ProductSynthesisPanel({projectSlug}:{projectSlug:string}
   const[approved,setApproved]=useState<number|null>(null),[latest,setLatest]=useState(0),[aiReady,setAiReady]=useState<boolean|null>(null);
   const[run,setRun]=useState<Run|null>(null),[msg,setMsg]=useState(""),[busy,setBusy]=useState<""|"ai"|"approve">("");
   useEffect(()=>{void(async()=>{
-    fetch("/api/factory/synthesis").then(r=>r.json()).then(d=>setAiReady(Boolean(d?.configured))).catch(()=>setAiReady(false));
+    void loadQuote();
     try{
       const raw=localStorage.getItem(SESSION);if(!raw)return setMsg("Sign in to load onboarding data.");
       const saved=JSON.parse(raw);const fresh=await factoryToken().catch(()=>null);const ss={...saved,access_token:fresh||saved?.access_token};setS(ss);
@@ -28,6 +28,9 @@ export default function ProductSynthesisPanel({projectSlug}:{projectSlug:string}
       if(show){setSyn({...show.content,version:show.version});setDraftId(show.status==="draft"?show.id:null)}
     }catch(e){setMsg(e instanceof Error?e.message:"Could not load synthesis.")}
   })()},[projectSlug]);
+  // What the next AI run costs, priced by the server the same way it charges.
+  const[quote,setQuote]=useState<{free:boolean;credits:number}|null>(null);
+  async function loadQuote(){try{const t=await factoryToken();const r=await fetch("/api/factory/synthesis?project="+encodeURIComponent(projectSlug),t?{headers:{Authorization:"Bearer "+t}}:{});const d=await r.json();setAiReady(Boolean(d?.configured));setQuote(d?.quote??null)}catch{setAiReady(false)}}
   const next=useMemo(()=>latest+1,[latest]);
   function template(){if(!project)return;setSyn(make(project.name,answers,next));setDraftId(null);setRun(null);setMsg("Template draft built from the saved onboarding (no AI). Review before approval.")}
   async function generateAI(){
@@ -37,7 +40,7 @@ export default function ProductSynthesisPanel({projectSlug}:{projectSlug:string}
       const d=await r.json().catch(()=>null);
       if(!r.ok){if(r.status===503){setAiReady(false);template();setMsg((d?.error||"The Spec Agent is not set up.")+" A template draft was built instead.");return}throw new Error(d?.error||"The Spec Agent failed.")}
       const row:Row=d.synthesis;setSyn({...row.content,version:row.version});setDraftId(row.id);setLatest(row.version);setRun(d.run);
-      setMsg(`Spec Agent drafted v${row.version}. Review it, then approve.`);notifyProjectChanged()
+      setMsg(`Spec Agent drafted v${row.version}. Review it, then approve.`);notifyProjectChanged();void loadQuote()
     }catch(e){setMsg(e instanceof Error?e.message:"The Spec Agent failed.")}finally{setBusy("")}
   }
   async function approve(){if(!s||!project||!syn)return;setBusy("approve");try{const now=new Date().toISOString();
@@ -49,8 +52,8 @@ export default function ProductSynthesisPanel({projectSlug}:{projectSlug:string}
   const pending=syn&&approved!==syn.version;
   return <section id="product-synthesis" style={{marginTop:32,border:"1px solid #ddd",borderRadius:18,padding:24}}><span className="product-tag">Factory Manager</span><h2>AI Product Synthesis</h2><p>This station converts the entire onboarding record into the canonical work order consumed by architecture, development, GitHub delivery, deployment and QA.</p>
     <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-      {aiReady!==false&&<button className="button button-primary" onClick={()=>void generateAI()} disabled={!project||!!busy}>{busy==="ai"?"Spec Agent working…":syn?"Regenerate with AI":"Generate with AI"}</button>}
-      <button className={aiReady===false?"button button-primary":"button button-secondary"} onClick={template} disabled={!project||!!busy}>{aiReady===false?(syn?"Regenerate":"Generate Product Synthesis"):"Template draft"}</button>
+      {aiReady!==false&&<button className="button button-primary" onClick={()=>void generateAI()} disabled={!project||!!busy}>{busy==="ai"?"Spec Agent working…":`${syn?"Regenerate with AI":"Generate with AI"}${quote?(quote.free?" (free)":` (${quote.credits.toLocaleString()} credits)`):""}`}</button>}
+      <button className={aiReady===false?"button button-primary":"button button-secondary"} onClick={template} disabled={!project||!!busy}>{aiReady===false?(syn?"Regenerate":"Generate Product Synthesis"):"Template draft (free)"}</button>
       {pending&&<button className="button button-secondary" onClick={()=>void approve()} disabled={!!busy}>{busy==="approve"?"Saving…":`Approve v${syn!.version}`}</button>}
     </div>
     {aiReady===false&&<p><small>The AI Spec Agent is not configured on this server, so drafts come from the template.</small></p>}

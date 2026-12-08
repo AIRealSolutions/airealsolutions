@@ -7,7 +7,7 @@
 
 import type Anthropic from "@anthropic-ai/sdk";
 import { agentFieldGuide, applyUpdates, STEPS, type AgentUpdate, type Answers } from "../answers";
-import { BASIC_ADDONS, FACTORY_MANAGER, FREE_SITE_SPEC_RUNS, INDUSTRIES, PERSONAL_ADDONS, USAGE_TIERS } from "../catalog-data";
+import { BASIC_ADDONS, FACTORY_MANAGER, FREE_SITE_SPEC_RUNS, FREE_SYNTHESIS_RUNS, INDUSTRIES, PERSONAL_ADDONS, USAGE_TIERS } from "../catalog-data";
 import { getIndustry } from "../industries";
 import { knowledgeCount } from "../knowledge";
 import { aiConfigured, callClaude, textOf } from "./ai";
@@ -33,7 +33,7 @@ How onboarding works
   0 Discover: the owner adds their website, social and other accounts (review sites, listing profiles, booking pages) or pastes text; the Discovery agent builds a knowledge base and suggests an industry.
   1 Business: name, contact, location/service area, hours, team. 2 Industry: questions specific to the industry (or the custom request). 3 Systems: what they use today for scheduling, CRM, marketing, social and accounting, what to improve, goals and timeline. 4 Portal: what customers can request, how they communicate, and the rules for schedule changes. 5 Plan: base plan, basic add-ons, industry add-ons, AI usage tier. 6 Look: name on the site, tagline, colors, tone. 7 Review: sign in with an email code and create the project.
 - Every system includes a customer portal where customers make requests, message the business and change appointments.
-- Free: the whole onboarding, the opportunity snapshot, an instant preview of the new site and portal, and an AI-built preview plus one revision (${FREE_SITE_SPEC_RUNS} free AI preview runs). Development is billed in build credits only after the owner approves; each account's first two projects are free to start.
+- Pricing (state it exactly; never promise more): the onboarding conversation and the opportunity snapshot are free. Each account's first two projects are free to start and include the instant preview, up to ${FREE_SYNTHESIS_RUNS} AI product plans and an AI-built preview plus one revision (${FREE_SITE_SPEC_RUNS} AI preview runs), free until the project gets its own repository. A third or later project costs 50 credits to start, and its AI runs are charged in credits (the workspace shows the cost before each run). Starting another onboarding build after the first costs 25 credits. Development is billed in build credits only after the owner approves.
 - AI agents that post, send or charge anything wait for a person to approve. Data and the finished system belong to the owner (their own repository, database and hosting at launch, on their domain).
 
 Industries, plans and industry add-ons (monthly prices)
@@ -152,7 +152,7 @@ export async function agentTurn(answers: Answers, step: number, history: ChatTur
 // ---- rule-based helper (no AI key) ------------------------------------------------------------------------------
 
 const FAQ: [RegExp, string][] = [
-  [/free|cost|price|how much|pay|credit/i, `The onboarding, your opportunity snapshot, an instant preview and an AI-built preview with one revision are free. If you go ahead, development is billed in build credits only after you approve, then a monthly plan. The Plan step shows the exact estimate for what you pick.`],
+  [/free|cost|price|how much|pay|credit/i, `The onboarding and your opportunity snapshot are free. Your account's first two projects are free to start and include an instant preview and an AI-built preview with one revision; later projects cost 50 credits to start and their AI runs use credits. If you go ahead, development is billed in build credits only after you approve, then a monthly plan. The Plan step shows the exact estimate for what you pick.`],
   [/portal/i, "Every system includes a customer portal: customers send requests, message you, see the status of what they asked for, and reschedule or cancel within the rules you set on the Portal step."],
   [/hipaa|privacy|secure|compliance|finra|sec\b|fair housing|license/i, "Each industry onboarding builds in its rules — for example HIPAA for health care, SEC/FINRA review for advisors, Fair Housing for real estate and license display for contractors. AI agents never post, send or charge without a person approving."],
   [/how long|timeline|when/i, "Your instant preview is ready the moment you finish. The AI-built preview usually follows the same day; build time after that depends on what you choose."],
