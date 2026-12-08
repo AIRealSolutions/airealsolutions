@@ -16,6 +16,10 @@ export type Question = {
   fromKnowledge?: boolean;
 };
 
+/** Every personal service runs on the Basic tier (factory_plans `personal_basic`, docs/factory-tiers.sql):
+ * $49/mo for the CRM plus up to 5 tools. Household ($149) and Personal Max ($499) are upgrades on the same tools. */
+export const PERSONAL_PLAN = { code: "personal_basic", name: "Basic", monthly_price_cents: 4900, included_credits: 10000 };
+
 export type PackageKind = "base" | "addon" | "industry" | "usage";
 
 export type PackageDef = {
@@ -266,7 +270,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["saved_homes", "transaction_timeline", "documents", "closing_checklist"],
     },
     scheduling: { label: "What do clients book with you?", types: [o("showing", "Showings"), o("listing_appt", "Listing appointments"), o("buyer_consult", "Buyer consultations"), o("open_house", "Open house visits"), o("inspection", "Inspections & walk-throughs"), o("closing", "Closings")] },
-    plan: { code: "real_estate_base", name: "Real Estate Base", monthly_price_cents: 24900, included_credits: 20000 },
+    plan: { code: "real_estate_base", name: "Real Estate Base", monthly_price_cents: 11900, included_credits: 20000 },
     base: {
       portal: { summary: "Clients request showings, track their deal, message you and change appointments in one place.", details: ["Showing and offer requests", "Transaction timeline with every deadline", "Secure messages and documents", "Reschedule or cancel with your rules"] },
       website: { summary: "A fast agent or brokerage site with listings, neighborhood pages and lead capture.", details: ["Featured listings and sold history", "Home-value request form", "Neighborhood and market pages for local SEO"] },
@@ -342,7 +346,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["vault", "meeting_agendas", "action_items"],
     },
     scheduling: { label: "What do clients and prospects book?", types: [o("intro_call", "Intro calls"), o("discovery", "Discovery meetings"), o("plan_presentation", "Plan presentations"), o("review", "Annual / quarterly reviews"), o("seminar", "Seminars & workshops")] },
-    plan: { code: "financial_advising_base", name: "Advisor Practice Base", monthly_price_cents: 34900, included_credits: 25000 },
+    plan: { code: "financial_advising_base", name: "Advisor Practice Base", monthly_price_cents: 16900, included_credits: 25000 },
     base: {
       portal: { summary: "Clients book reviews, upload documents securely, send requests and see their action items.", details: ["Encrypted document vault", "Service requests (transfers, updates) with status", "Meeting agendas and summaries", "Reschedule within your rules"] },
       website: { summary: "A credible practice site with your process, team, services and compliant disclosures.", details: ["Who we serve pages", "Required disclosures and ADV links", "Book-an-intro-call flow"] },
@@ -419,7 +423,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["intake", "secure_messages", "insurance_card", "bill_pay"],
     },
     scheduling: { label: "What do patients book?", types: [o("new_patient", "New patient visits"), o("follow_up", "Follow-ups"), o("annual", "Annual / recall visits"), o("telehealth", "Telehealth"), o("procedure", "Procedures")] },
-    plan: { code: "health_care_base", name: "Practice Base", monthly_price_cents: 34900, included_credits: 25000 },
+    plan: { code: "health_care_base", name: "Practice Base", monthly_price_cents: 16900, included_credits: 25000 },
     base: {
       portal: { summary: "Patients book, reschedule, complete intake, message the office and pay bills securely.", details: ["Self-scheduling within your rules", "Secure messages (HIPAA)", "Refill, records and billing requests", "Waitlist for earlier openings"] },
       website: { summary: "A patient-friendly site with services, providers, insurance accepted and online booking.", details: ["Provider bios and services", "Insurance and new-patient info", "Accessible, mobile-first pages"] },
@@ -491,7 +495,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["tech_tracking", "estimates", "invoices", "job_history"],
     },
     scheduling: { label: "What do customers book?", types: [o("service_call", "Service calls"), o("estimate_visit", "Estimate visits"), o("maintenance", "Maintenance visits"), o("install", "Installs / larger jobs")] },
-    plan: { code: "home_repair_base", name: "Home Service Pro Base", monthly_price_cents: 19900, included_credits: 15000 },
+    plan: { code: "home_repair_base", name: "Home Service Pro Base", monthly_price_cents: 9900, included_credits: 15000 },
     base: {
       portal: { summary: "Customers request service, send photos, approve estimates, track the tech, reschedule and pay.", details: ["Service and estimate requests with photos", "Arrival window and \"on my way\" alerts", "Approve estimates and pay invoices", "Reschedule within your rules"] },
       website: { summary: "A local-SEO site with every service and town you cover, and instant booking.", details: ["Service and service-area pages", "Book online or request a quote", "Reviews and license info"] },
@@ -562,7 +566,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["progress_photos", "schedule", "change_orders", "selections", "draws"],
     },
     scheduling: { label: "What gets scheduled?", types: [o("estimate_walk", "Estimate walk-throughs"), o("design_meeting", "Design / selection meetings"), o("site_meeting", "Site meetings"), o("inspection", "Inspections"), o("punch_walk", "Punch-list walks")] },
-    plan: { code: "construction_base", name: "Builder Base", monthly_price_cents: 29900, included_credits: 20000 },
+    plan: { code: "construction_base", name: "Builder Base", monthly_price_cents: 14900, included_credits: 20000 },
     base: {
       portal: { summary: "Clients see progress and the schedule, approve change orders and selections, send requests and move meetings.", details: ["Progress photos and milestones", "Change orders and selections to approve", "Draw requests and payments", "Request or move site meetings"] },
       website: { summary: "A portfolio-led site with project galleries, services and a qualified-lead form.", details: ["Project galleries", "Process and service pages", "Budget and timeline lead form"] },
@@ -625,7 +629,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["rent_pay", "maintenance_tracker", "lease_docs", "guidebook"],
     },
     scheduling: { label: "What gets scheduled?", types: [o("showing", "Rental showings"), o("maintenance", "Maintenance visits"), o("turnover", "Cleaning turnovers"), o("inspection", "Inspections & walk-throughs"), o("property_tour", "Investment property tours")] },
-    plan: { code: "re_investor_base", name: "Real Estate Investing Base", monthly_price_cents: 19900, included_credits: 15000 },
+    plan: { code: "re_investor_base", name: "Real Estate Investing Base", monthly_price_cents: 9900, included_credits: 15000 },
     base: {
       portal: { summary: "Tenants and guests pay rent, request repairs, read the house guide and message you in one place.", details: ["Rent payments and receipts", "Repair requests with photos", "Guest guidebook and check-in", "Lease documents and renewals"] },
       website: { summary: "A rental and investor site: available units, direct booking for your vacation rentals, and a sell-us-your-house page for deals.", details: ["Vacancy listings", "Direct-booking pages", "Motivated-seller lead form"] },
@@ -700,7 +704,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["my_barber", "wait_time", "rewards", "receipts"],
     },
     scheduling: { label: "What do clients book?", types: [o("cut", "Haircuts"), o("cut_beard", "Cut & beard"), o("shave", "Shaves"), o("kids", "Kids' cuts"), o("house_call", "House calls & events")] },
-    plan: { code: "barbershop_base", name: "Barbershop Base", monthly_price_cents: 9900, included_credits: 8000 },
+    plan: { code: "barbershop_base", name: "Barbershop Base", monthly_price_cents: 4900, included_credits: 8000 },
     base: {
       portal: { summary: "Clients book their barber, join the walk-in line, see the wait, reschedule and tip in one place.", details: ["Book by barber and service", "Join the line from a phone", "Reschedule within your rules", "Receipts, tips and rewards"] },
       website: { summary: "A sharp, mobile site with every barber, their work and a book-now button.", details: ["Barber profiles and galleries", "Services and prices", "Book online, Google and Instagram links"] },
@@ -770,7 +774,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["vehicles", "photos", "invoices", "on_my_way"],
     },
     scheduling: { label: "What do customers book?", types: [o("detail", "Details"), o("maintenance_wash", "Maintenance washes"), o("coating", "Coating appointments (multi-day)"), o("fleet_day", "Fleet days")] },
-    plan: { code: "car_detailing_base", name: "Detailer Base", monthly_price_cents: 9900, included_credits: 8000 },
+    plan: { code: "car_detailing_base", name: "Detailer Base", monthly_price_cents: 4900, included_credits: 8000 },
     base: {
       portal: { summary: "Customers send photos for a quote, book, pay deposits, see their before-and-afters and manage their plan.", details: ["Photo quote requests", "Deposits and invoices", "Vehicle history and photos", "Reschedule within your rules"] },
       website: { summary: "A gallery-first site with packages by vehicle size and instant booking.", details: ["Packages and add-ons by vehicle", "Before-and-after gallery", "Service-area pages for local search"] },
@@ -840,7 +844,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["schedule", "checklist", "home_notes", "autopay"],
     },
     scheduling: { label: "What do clients book?", types: [o("recurring", "Recurring cleans"), o("one_time", "One-time & deep cleans"), o("move", "Move-in / move-out"), o("turnover", "Rental turnovers"), o("walkthrough", "Walk-throughs & estimates")] },
-    plan: { code: "cleaning_service_base", name: "Cleaning Pro Base", monthly_price_cents: 12900, included_credits: 10000 },
+    plan: { code: "cleaning_service_base", name: "Cleaning Pro Base", monthly_price_cents: 5900, included_credits: 10000 },
     base: {
       portal: { summary: "Clients book, skip or move visits, leave home notes, see each visit's checklist and pay automatically.", details: ["Recurring schedule and skips", "Home notes and priorities", "Visit checklist and photos", "Autopay and receipts"] },
       website: { summary: "A trust-first site with clear pricing, instant quotes and service-area pages.", details: ["Pricing by home size", "Book-online quote form", "Reviews and \"bonded and insured\" proof"] },
@@ -910,7 +914,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["arrival", "photos", "dumpster_status", "invoices"],
     },
     scheduling: { label: "What gets booked?", types: [o("pickup", "Junk pickups"), o("estimate", "On-site estimates"), o("dumpster_drop", "Dumpster drop-offs"), o("dumpster_pickup", "Dumpster pickups & swaps"), o("cleanout", "Multi-day cleanouts")] },
-    plan: { code: "debris_removal_base", name: "Hauler Base", monthly_price_cents: 14900, included_credits: 12000 },
+    plan: { code: "debris_removal_base", name: "Hauler Base", monthly_price_cents: 6900, included_credits: 12000 },
     base: {
       portal: { summary: "Customers send photos for a quote, book pickups, rent and swap dumpsters, track arrival and pay.", details: ["Photo quote requests", "Arrival window and alerts", "Dumpster days left and swaps", "Invoices and donation receipts"] },
       website: { summary: "A local-search site for every service and town you cover, with photo quotes and same-day booking.", details: ["Service and town pages", "Dumpster sizes and prices", "Quote from photos"] },
@@ -980,7 +984,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["schedule", "service_log", "estimates", "autopay"],
     },
     scheduling: { label: "What gets scheduled?", types: [o("recurring", "Recurring maintenance"), o("estimate", "Estimate visits"), o("install", "Installs & projects"), o("treatment", "Treatments"), o("cleanup", "Seasonal cleanups")] },
-    plan: { code: "landscaping_base", name: "Landscaper Base", monthly_price_cents: 14900, included_credits: 12000 },
+    plan: { code: "landscaping_base", name: "Landscaper Base", monthly_price_cents: 6900, included_credits: 12000 },
     base: {
       portal: { summary: "Customers see their next visit, approve estimates, add one-time services, report problems and pay automatically.", details: ["Next visit and visit log", "Estimates to approve", "Add services or skip a visit", "Autopay and invoices"] },
       website: { summary: "A project-gallery site with service-area pages and an estimate request that asks the right questions.", details: ["Service and town pages", "Project galleries", "Estimate form with photos"] },
@@ -1050,7 +1054,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["catalog", "order_history", "promos", "tracking"],
     },
     scheduling: { label: "What gets scheduled?", types: [o("sales_call", "Sales calls"), o("demo", "Demos & tastings"), o("party", "Parties & events"), o("trade_show", "Trade shows"), o("training", "Staff trainings")] },
-    plan: { code: "sales_rep_base", name: "Sales Agent Base", monthly_price_cents: 9900, included_credits: 8000 },
+    plan: { code: "sales_rep_base", name: "Sales Agent Base", monthly_price_cents: 4900, included_credits: 8000 },
     base: {
       portal: { summary: "Accounts browse your catalog, reorder, request samples and quotes, and book your next visit.", details: ["Catalog with their pricing", "Order history and reorder", "Samples and quote requests", "Book a visit or demo"] },
       website: { summary: "A professional rep site with your lines, territory and a way for new accounts to reach you.", details: ["Lines and brands you carry", "Territory map", "New-account inquiry form"] },
@@ -1120,7 +1124,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["rewards", "wishlist", "orders", "events"],
     },
     scheduling: { label: "What do customers book?", types: [o("pickup", "Pickup times"), o("personal_shopping", "Personal shopping"), o("event", "Events & classes"), o("fitting", "Fittings & alterations")] },
-    plan: { code: "retail_store_base", name: "Retail Base", monthly_price_cents: 14900, included_credits: 12000 },
+    plan: { code: "retail_store_base", name: "Retail Base", monthly_price_cents: 6900, included_credits: 12000 },
     base: {
       portal: { summary: "Shoppers hold items, place special orders, track pickups, RSVP to events and see their rewards.", details: ["Holds and special orders", "Pickup status", "Rewards and gift cards", "Event RSVPs"] },
       website: { summary: "A shop site that shows what's in stock, your story, hours and events.", details: ["In-stock product pages", "Hours, map and parking", "Events calendar"] },
@@ -1190,7 +1194,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["pets", "reports", "schedule", "invoices"],
     },
     scheduling: { label: "What do clients book?", types: [o("drop_in", "Drop-in visits"), o("walk", "Walks"), o("overnight", "Overnights"), o("meet_greet", "Meet-and-greets"), o("boarding", "Boarding stays")] },
-    plan: { code: "pet_sitting_base", name: "Pet Care Base", monthly_price_cents: 9900, included_credits: 8000 },
+    plan: { code: "pet_sitting_base", name: "Pet Care Base", monthly_price_cents: 4900, included_credits: 8000 },
     base: {
       portal: { summary: "Pet parents book visits, keep each pet's routine current, see visit reports and prepay.", details: ["Book and change visits", "Pet profiles and care notes", "Visit reports with photos", "Prepay and receipts"] },
       website: { summary: "A warm, trustworthy site with services, service area, reviews and online booking.", details: ["Services and rates", "Service-area pages", "Reviews and \"bonded and insured\" proof"] },
@@ -1260,7 +1264,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["items", "sales", "balance", "expiring"],
     },
     scheduling: { label: "What gets booked?", types: [o("drop_off", "Consignor drop-offs"), o("pickup", "Unsold pickups"), o("home_visit", "Furniture / estate home visits"), o("sale_shift", "Sale volunteer shifts")] },
-    plan: { code: "consignment_base", name: "Consignment Base", monthly_price_cents: 14900, included_credits: 12000 },
+    plan: { code: "consignment_base", name: "Consignment Base", monthly_price_cents: 6900, included_credits: 12000 },
     base: {
       portal: { summary: "Consignors book drop-offs, see each item, what sold and their balance, and request payouts or pickups.", details: ["Items and status", "Sales and balance", "Payout and pickup requests", "Expiring-item notices"] },
       website: { summary: "A shop site with what you take, how consigning works, new arrivals and a drop-off booking.", details: ["How-to-consign pages", "What we accept by season", "New arrivals"] },
@@ -1329,7 +1333,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["orders", "returns", "rewards", "reorder"],
     },
     scheduling: { label: "What gets scheduled?", types: [o("consult", "Product consultations"), o("wholesale_call", "Wholesale calls"), o("launch", "Product launches & drops"), o("pickup", "Local pickup")] },
-    plan: { code: "ecommerce_base", name: "E-commerce Base", monthly_price_cents: 19900, included_credits: 15000 },
+    plan: { code: "ecommerce_base", name: "E-commerce Base", monthly_price_cents: 9900, included_credits: 15000 },
     base: {
       portal: { summary: "Customers track orders, start returns, manage subscriptions and reorder in one place.", details: ["Order tracking", "Self-serve returns", "Subscriptions and rewards", "One-click reorder"] },
       website: { summary: "A fast, mobile store with product pages built to convert and checkout that just works.", details: ["Product and collection pages", "Reviews and trust badges", "SEO and site speed"] },
@@ -1398,7 +1402,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["calendar", "approvals", "reports", "assets"],
     },
     scheduling: { label: "What gets scheduled?", types: [o("shoot", "Content shoots"), o("strategy", "Strategy calls"), o("live", "Lives & launches"), o("brand_call", "Brand calls")] },
-    plan: { code: "social_builder_base", name: "Social Media Base", monthly_price_cents: 9900, included_credits: 10000 },
+    plan: { code: "social_builder_base", name: "Social Media Base", monthly_price_cents: 4900, included_credits: 10000 },
     base: {
       portal: { summary: "Clients and brands request content, approve posts, see the calendar and get their reports.", details: ["Content calendar", "Post approvals", "Monthly reports", "Brand assets and media kit"] },
       website: { summary: "A link-in-bio home and media kit with your best work, audience numbers and a partnership form.", details: ["Link-in-bio page", "Media kit", "Partnership inquiry form"] },
@@ -1454,7 +1458,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["history", "invoices", "status"],
     },
     scheduling: { label: "What do customers book?", types: [o("appointment", "Appointments"), o("consult", "Consultations"), o("class", "Classes / events"), o("delivery", "Deliveries or pickups")] },
-    plan: { code: "general_base", name: "Business Base", monthly_price_cents: 14900, included_credits: 12000 },
+    plan: { code: "general_base", name: "Business Base", monthly_price_cents: 6900, included_credits: 12000 },
     base: {
       portal: { summary: "Customers make requests, message you, see status and change appointments in one place.", details: ["Requests with status", "Secure messages", "Reschedule within your rules", "Invoices and documents"] },
       website: { summary: "A modern, mobile site that turns visitors into bookings and leads.", details: ["Services and pricing pages", "Booking and contact forms", "Local SEO basics"] },
@@ -1516,7 +1520,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["privacy_score", "removal_tracker", "breach_alerts", "device_checklist"],
     },
     scheduling: { label: "What would you book?", types: [o("checkup", "Privacy check-ups"), o("device_session", "Device setup sessions"), o("family_training", "Family safety training")] },
-    plan: { code: "privacy_tools_base", name: "Privacy Base", monthly_price_cents: 2900, included_credits: 3000 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("pv_portal", "Privacy portal", "personal_portal", "Your privacy score, requests, alerts and family members in one private place.", ["Privacy score and to-do list", "Ask \"is this a scam?\" anytime", "Family members you invite"], 1),
       pb("pv_broker_removal", "Data broker scan & removal", "privacy_scan", "Finds your listings on people-search and data broker sites and sends removal requests you approve.", ["Scan of the major people-search sites", "Removal requests and follow-ups", "Re-scan every quarter"], 2),
@@ -1571,7 +1575,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["family_calendar", "todos", "booking_link", "weekly_plan"],
     },
     scheduling: { label: "What do people book with you?", types: [o("meeting", "Meetings"), o("call", "Calls"), o("appointment", "Personal appointments"), o("family", "Family events")] },
-    plan: { code: "scheduling_tools_base", name: "Scheduling Base", monthly_price_cents: 1900, included_credits: 2500 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("sc_portal", "Household hub", "personal_portal", "Your calendar, requests and to-dos in one place your family can use.", ["Requests from family members", "Shared to-dos", "Works on any phone"], 1),
       pb("sc_one_calendar", "One calendar", "personal_scheduler", "Every calendar merged into one view with conflict warnings.", ["Google, Outlook and iCloud", "Conflict warnings", "Color by person"], 2),
@@ -1631,7 +1635,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["care_calendar", "med_list", "care_notes", "vault", "emergency"],
     },
     scheduling: { label: "What gets scheduled?", types: [o("doctor", "Doctor appointments"), o("visit", "Family visits"), o("caregiver", "Caregiver shifts"), o("therapy", "Therapy & rehab"), o("ride", "Rides")] },
-    plan: { code: "elder_care_base", name: "Family Care Base", monthly_price_cents: 4900, included_credits: 5000 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("ec_portal", "Family care portal", "family_care_hub", "Everyone who helps sees the calendar, notes and requests — only what you share.", ["Invite siblings and caregivers", "Requests and updates", "Private by default"], 1),
       pb("ec_care_calendar", "Care calendar", "family_care_hub", "Appointments, visits, rides and shifts with reminders and who's covering.", ["Shift sign-up", "Ride assignments", "Reminders by text or email"], 2),
@@ -1692,7 +1696,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["saved", "alerts", "history"],
     },
     scheduling: { label: "When should briefings arrive?", types: [o("morning", "Morning"), o("midday", "Midday"), o("evening", "Evening")] },
-    plan: { code: "news_tools_base", name: "News Base", monthly_price_cents: 1500, included_credits: 2500 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("nw_portal", "News dashboard", "personal_portal", "Your briefings, saved stories, topics and alerts in one place.", ["Topics you control", "Saved stories", "Ask about any story"], 1),
       pb("nw_briefing", "Daily briefing", "news_briefing", "The stories that matter to you, summarized with links, when you want them.", ["Email, text or web", "Sources linked", "Opinion labeled"], 2),
@@ -1751,7 +1755,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["digest", "waiting", "rules", "vip"],
     },
     scheduling: { label: "When should Iris check in?", types: [o("morning", "Morning digest"), o("afternoon", "Afternoon digest"), o("weekly", "Weekly cleanup report")] },
-    plan: { code: "email_management_base", name: "Email Base", monthly_price_cents: 2900, included_credits: 4000 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("em_portal", "Email dashboard", "personal_portal", "Your digest, rules, VIPs and waiting-for-reply list in one place.", ["Daily digest", "Rules you control", "Ask Iris to find anything"], 1),
       pb("em_triage", "Inbox triage", "inbox_manager", "Important mail on top; newsletters, promotions and notifications sorted automatically.", ["Labels and folders", "VIP senders", "Scam warnings"], 2),
@@ -1811,7 +1815,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["itineraries", "price_alerts", "documents"],
     },
     scheduling: { label: "When should Marco check in?", types: [o("before_trip", "A week before each trip"), o("day_before", "The day before"), o("price_drops", "Whenever prices drop")] },
-    plan: { code: "travel_agent_base", name: "Travel Base", monthly_price_cents: 1900, included_credits: 3000 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("tr_portal", "Trip hub", "personal_portal", "Every trip, confirmation and document in one place, shared with whoever's going.", ["Upcoming and past trips", "Documents and confirmations", "Ask Marco anything"], 1),
       pb("tr_planner", "Trip planner", "trip_planner", "Tell Marco where and when; get options for flights, stays and a day-by-day plan.", ["Options that fit your budget", "Day-by-day itinerary", "Approve before booking"], 2),
@@ -1871,7 +1875,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["watchlist", "alerts", "earnings"],
     },
     scheduling: { label: "When do you want recaps?", types: [o("pre_market", "Before the open"), o("close", "After the close"), o("weekly", "Weekly recap")] },
-    plan: { code: "stock_agent_base", name: "Stocks Base", monthly_price_cents: 2900, included_credits: 4000 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("st_portal", "Investor dashboard", "personal_portal", "Your watchlist, holdings, alerts and research in one private place.", ["Watchlist and holdings", "Saved research", "Ask Fortuna anything"], 1),
       pb("st_watchlist", "Watchlist & alerts", "market_watch", "Price, volume and news alerts on the companies you follow.", ["Price and percent-move alerts", "News on your tickers", "Quiet hours"], 2),
@@ -1931,7 +1935,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["lists", "deals", "orders", "returns"],
     },
     scheduling: { label: "When should Copia check in?", types: [o("weekly_deals", "Weekly deals on my list"), o("restock", "When essentials run low"), o("before_events", "Before birthdays & holidays")] },
-    plan: { code: "shopping_agent_base", name: "Shopping Base", monthly_price_cents: 1500, included_credits: 2500 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("sh_portal", "Shopping hub", "personal_portal", "Your lists, deals, orders and returns in one place the household can use.", ["Shared lists", "Orders and deliveries", "Ask Copia anything"], 1),
       pb("sh_compare", "Price comparison", "shopping_assistant", "The same product compared across stores, with shipping and pickup.", ["Major retailers and local stores", "Total price with shipping", "Price history"], 2),
@@ -1992,7 +1996,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["vault", "deadlines", "summaries"],
     },
     scheduling: { label: "When should Justitia remind you?", types: [o("two_weeks", "Two weeks before a deadline"), o("week", "A week before"), o("day_before", "The day before")] },
-    plan: { code: "legal_agent_base", name: "Legal Base", monthly_price_cents: 2900, included_credits: 4000 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("lg_portal", "Legal dashboard", "personal_portal", "Your documents, deadlines, lawyers and questions in one private place.", ["Upcoming deadlines first", "Ask Justitia about any document", "Share a folder with your lawyer"], 1),
       pb("lg_vault", "Document vault & explainer", "legal_organizer", "Upload leases, contracts, notices and estate papers; get a plain-English summary of each.", ["Encrypted storage", "What it says, in plain English", "Terms and dates highlighted"], 2),
@@ -2052,7 +2056,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["alerts", "codes", "devices"],
     },
     scheduling: { label: "When should Custos check in?", types: [o("daily", "Daily summary"), o("weekly", "Weekly report"), o("monthly", "Monthly check-up")] },
-    plan: { code: "security_agent_base", name: "Security Base", monthly_price_cents: 2900, included_credits: 4000 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("hs_portal", "Security dashboard", "personal_portal", "Every camera, lock and alarm, plus your alerts and codes, in one private place.", ["One feed for every brand", "Device health and batteries", "Ask Custos about any alert"], 1),
       pb("hs_alert_triage", "Smart alert triage", "home_security", "Motion and alarm alerts filtered and explained, so you only hear about the ones that matter.", ["False alarms filtered", "People, packages and vehicles", "Urgent alerts by text"], 2),
@@ -2113,7 +2117,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["automations", "devices", "backups"],
     },
     scheduling: { label: "When should Daedalus check in?", types: [o("weekly", "Weekly health report"), o("updates", "Before applying updates"), o("monthly", "Monthly energy report")] },
-    plan: { code: "home_automation_base", name: "Home Automation Base", monthly_price_cents: 2900, included_credits: 5000 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("ha_portal", "Home dashboard", "personal_portal", "Your automations, devices, energy and requests in one place, alongside your Home Assistant dashboards.", ["Automations in plain English", "Device health and batteries", "Ask Daedalus for changes"], 1),
       pb("ha_setup", "Home Assistant setup & integrations", "home_automation_hub", "Home Assistant set up as your hub, with your lights, thermostats, locks, sensors and speakers added.", ["Integrations for your brands", "Rooms, areas and dashboards", "Zigbee, Z-Wave and Matter"], 2),
@@ -2174,7 +2178,7 @@ export const INDUSTRIES: IndustryDef[] = [
       defaultFeatures: ["tasks", "digest", "calendar", "trips", "orders"],
     },
     scheduling: { label: "When should Minerva brief you?", types: [o("morning", "Morning brief"), o("evening", "Evening wrap-up"), o("weekly", "Weekly plan on Sunday")] },
-    plan: { code: "personal_assistant_max", name: "Personal Assistant Max", monthly_price_cents: 19900, included_credits: 25000 },
+    plan: PERSONAL_PLAN,
     basePackages: [
       pb("pa_portal", "Command center", "personal_portal", "Tasks, your daily brief, calendar, trips, orders and calls in one place.", ["Give Minerva any task", "Daily brief", "Everything she's doing, visible"], 1),
       pb("pa_inbox", "Inbox management", "inbox_manager", "Triage, a daily digest, cleanup and reply drafts across your email accounts.", ["Important mail on top", "Reply drafts in your voice", "Unsubscribe and cleanup"], 2),

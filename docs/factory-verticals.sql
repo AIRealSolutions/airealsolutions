@@ -83,7 +83,7 @@ grant select on public.factory_vertical_projects to authenticated;
 -- ---------------------------------------------------------------------------------------------------------------------
 
 insert into public.factory_plans(code, name, monthly_price_cents, included_credits, overage_enabled, overage_price_per_1000_credits_cents, active)
-values ('recycling_base', 'Recycling Center Base', 29900, 25000, true, 800, true)
+values ('recycling_base', 'Recycling Center Base', 14900, 25000, true, 800, true)
 on conflict (code) do nothing;
 
 insert into public.factory_addons(code, name, category, description, setup_credit_estimate, monthly_credit_estimate, external_cost_notes, billing_mode)
