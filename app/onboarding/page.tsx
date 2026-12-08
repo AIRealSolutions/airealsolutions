@@ -12,7 +12,7 @@ const general = getIndustry("general");
 
 const PATHS = [
   { href: "/onboarding/start?path=agent", icon: "✦", title: "Start with the onboarding agent", body: "Just talk. Tell the agent about your business, paste your links, and it fills in your onboarding as you go.", go: "Chat with the agent →" },
-  { href: "#industries", icon: "🏷", title: "Pick your industry", body: "Real estate, real estate investing, financial advising, health care, home repair or construction — onboarding that speaks your language.", go: "See industries ↓" },
+  { href: "#industries", icon: "🏷", title: "Pick your industry", body: "Real estate, health care, home repair, construction, landscaping, cleaning, car detailing, barbershops, junk removal and more — onboarding that speaks your language.", go: "See industries ↓" },
   { href: "/onboarding/start?industry=general&path=general", icon: general.icon, title: "General business onboarding", body: "Any other business: the same five systems and customer portal, with questions that fit any service business.", go: "Start general →" },
   { href: "/onboarding/start?path=special", icon: "🛠", title: "Build something special", body: "Have an idea for a tool, app or AI agent that doesn't fit a box? Describe it and we'll design it with you.", go: "Describe your idea →" },
 ];

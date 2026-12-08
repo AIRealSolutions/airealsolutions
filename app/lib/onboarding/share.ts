@@ -12,8 +12,16 @@ const BUSINESS_NOUN: Record<string, string> = {
   health_care: "practice",
   home_repair: "home service business",
   construction: "construction company",
+  barbershop: "barbershop",
+  car_detailing: "detailing business",
+  cleaning_service: "cleaning business",
+  debris_removal: "hauling business",
+  landscaping: "landscaping business",
   general: "business",
 };
+
+/** How the field reads in "agents who specialize in …", where the short name doesn't fit. */
+const FIELD: Record<string, string> = { barbershop: "barbershops" };
 
 export type ShareCopy = {
   /** <title> and og:title */
@@ -48,7 +56,7 @@ export function shareCopy(d: IndustryDef): ShareCopy {
   }
   const noun = BUSINESS_NOUN[d.code] ?? "business";
   const general = d.code === "general";
-  const field = general ? "service businesses" : d.short.toLowerCase();
+  const field = general ? "service businesses" : (FIELD[d.code] ?? d.short.toLowerCase());
   return {
     title: `Build your ${noun}'s system with AI agents | AI Real Solutions`,
     description: `Build a custom system for your ${noun} — website, CRM, scheduling, marketing and automation — with AI agents who specialize in ${field}. ${agent} leads your build. ${d.tagline} Start free and see a preview before you pay.`,
@@ -64,7 +72,7 @@ export function shareCopy(d: IndustryDef): ShareCopy {
 export const START_INDEX_SHARE = {
   title: "Build your own AI agent team — start free | AI Real Solutions",
   description:
-    "Pick a specialist AI agent for your field — real estate, financial advising, health care, home repair, construction or small business — or a personal agent for scheduling, family care, email, travel, stocks and more. Cicero, our Factory manager, plans your build. Start free and see a preview before you pay.",
+    "Pick a specialist AI agent for your field — real estate, health care, home repair, construction, landscaping, cleaning, detailing, barbershops, junk removal or any small business — or a personal agent for scheduling, family care, email, travel, stocks and more. Cicero, our Factory manager, plans your build. Start free and see a preview before you pay.",
   text: "Meet the AI agents who build custom systems for your business — or for you. Pick a specialist and start free at AI Real Solutions:",
   headline: "Your AI agent team is ready to build.",
   sub: "Pick a specialist for your field — or let Cicero match you. Free to start, preview before you pay.",

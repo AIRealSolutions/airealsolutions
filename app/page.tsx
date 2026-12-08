@@ -91,7 +91,7 @@ export default function Home() {
             <a className="button button-secondary" href="#industry-agents">Find your specialist</a>
           </div>
           <div className="hero-proof">
-            <div><strong>{BUSINESS.length} industry agents</strong><span>Real estate to construction</span></div>
+            <div><strong>{BUSINESS.length} industry agents</strong><span>Real estate to landscaping</span></div>
             <div><strong>{PERSONAL.length} personal agents</strong><span>For you and your family</span></div>
             <div><strong>Free preview</strong><span>Approve before anything is billed</span></div>
           </div>
