@@ -10,6 +10,7 @@ import { runCrmDaily } from "../../../../lib/office/crm";
 import { plaidConfigured, syncBanks } from "../../../../lib/office/plaid";
 import { rankNewItems, refreshFeeds } from "../../../../lib/office/feeds";
 import { buildPlan } from "../../../../lib/office/planner";
+import { syncAllProgress } from "../../../../lib/office/progress-sync";
 import { refreshMetrics, runPublications, serviceCtx } from "../../../../lib/office/social";
 import { notifyOffice, sendDueReminders } from "../../../../lib/office/notify";
 import { addDays, asService, localTime, officeDate, tzOffset, weekdayName, type AgendaItem, type BigGoal } from "../../../../lib/office/server";
@@ -46,6 +47,12 @@ export async function GET(request: Request) {
     // Recurring invoices and overdue follow-ups become reminders before the plan reads them.
     const billing = await runBillingDaily(rest, date).catch((e) => { console.error("[office] billing job failed", e); return null; });
 
+    // Progress Agent: new next steps from each repo's progress.md become tasks before the plan reads them.
+    const progress = process.env.GITHUB_TOKEN
+      ? await syncAllProgress(rest).then((r) => r.map(({ business, status, added, error }) => ({ business, status, added: added?.length ?? 0, error })))
+        .catch((e) => { console.error("[office] progress job failed", e); return null; })
+      : null;
+
     const existing = await rest<{ brief: string; big_goals: BigGoal[]; agenda: AgendaItem[] }[]>(
       `office_daily_plans?plan_date=eq.${date}&select=brief,big_goals,agenda&limit=1`,
     );
@@ -78,7 +85,7 @@ export async function GET(request: Request) {
         body: JSON.stringify({ last_sent_at: new Date().toISOString() }),
       });
     }
-    return Response.json({ date, built, emailed, pushed, reminders: reminders.length, billing, banking, crm, social });
+    return Response.json({ date, built, emailed, pushed, reminders: reminders.length, billing, banking, crm, social, progress });
   } catch (e) {
     return errorResponse(e);
   }
