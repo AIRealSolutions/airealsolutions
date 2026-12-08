@@ -31,7 +31,7 @@ export default async function ProjectWorkspace({params}:{params:Promise<{id:stri
   const infrastructure=label(project?.infrastructure_mode)||"Shared Factory";
   const next=project?.next_action||"Capture discovery and generate architecture";
   return <main>
-    <header className="site-header"><a className="brand" href="/"><span className="brand-mark">AI</span><span>Real Solutions</span></a><nav><a href="/factory">Factory</a><a href="/products">Products</a><a className="nav-cta" href="/build">New Project</a></nav></header>
+    <header className="site-header"><a className="brand" href="/"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="32" height="32" /></span><span>Real Solutions</span></a><nav><a href="/factory">Factory</a><a href="/products">Products</a><a className="nav-cta" href="/build">New Project</a></nav></header>
     <section className="page-hero factory-hero"><p className="eyebrow">Factory Project / {label(project?.project_type)||"Project"}</p><h1>{name} <span>workspace.</span></h1><p>{project?.summary||"One operating record for discovery, product architecture, automations, prototype work, approvals, and production history."}</p></section>
     <section className="section factory-workspace">
       <div className={styles.tabs}>{tabs.map(([t,href],i)=><a href={href} key={t} className={i===0?styles.active:""}>{t}</a>)}</div>
