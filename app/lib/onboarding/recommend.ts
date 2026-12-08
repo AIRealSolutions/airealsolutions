@@ -162,6 +162,45 @@ export function opportunities(a: Answers): Opportunity[] {
       }
       if (has(a, "strategies", "hud") || has(a, "strategies", "flips") || has(a, "strategies", "brrrr")) push({ key: "deals", title: "Know the numbers before you bid", why: "HUD and foreclosure matches with a deal sheet in minutes.", impact: "high", packages: ["ri_deal_analyzer", "ri_hud_deal_alerts"] });
       break;
+    case "barbershop":
+      if (has(a, "walkins", "walk_ins") || has(a, "walkins", "both")) push({ key: "waitlist", title: "No more crowded waiting area", why: "Walk-ins join the line from their phone and get a text when they're next.", impact: "high", packages: ["bb_walkin_waitlist"] });
+      if (has(a, "noShows", "high") || has(a, "noShows", "medium")) push({ key: "deposits", title: "Protect your prime-time chairs", why: "Deposits or a card on file for busy times end most no-shows.", impact: "high", packages: ["bb_no_show_deposits", "sms_reminders"] });
+      push({ key: "rebook", title: "Regulars rebook on time", why: "Each client gets a text when they're due for their next cut and books in one tap.", impact: "high", packages: ["bb_rebook_agent"] });
+      push({ key: "memberships", title: "Monthly revenue from memberships", why: "Cut plans on autopay keep regulars in your chair.", impact: "medium", packages: ["bb_memberships"] });
+      if (has(a, "model", "booth_rent") || has(a, "model", "mix")) push({ key: "booth", title: "Booth rent and payouts without the math", why: "Rent invoiced automatically and tips and commissions split for you.", impact: "medium", packages: ["bb_booth_rent"] });
+      break;
+    case "car_detailing":
+      push({ key: "quotes", title: "Quote without the back-and-forth", why: "Vehicle size, condition and photos up front, so customers book at a real price.", impact: "high", packages: ["cd_instant_quote"] });
+      if (has(a, "setup", "mobile") || has(a, "setup", "both")) {
+        push({ key: "routes", title: "Less driving, more detailing", why: "Jobs grouped by area with drive time built into booking.", impact: "high", packages: ["cd_route_planner"] });
+        push({ key: "weather", title: "Rain days handled for you", why: "Customers are offered new times before the forecast turns.", impact: "medium", packages: ["cd_weather_reschedule"] });
+      }
+      push({ key: "plans", title: "Turn one-time details into monthly revenue", why: "Maintenance wash plans after every detail or coating, on autopay.", impact: "high", packages: ["cd_maintenance_plans"] });
+      if (has(a, "services", "fleet")) push({ key: "fleet", title: "Win fleet and dealer accounts", why: "Recurring fleet days, per-vehicle records and one monthly invoice.", impact: "medium", packages: ["cd_fleet_accounts"] });
+      break;
+    case "cleaning_service":
+      push({ key: "quotes", title: "Book without a phone call", why: "Instant quotes by home size and extras, booked and paid online.", impact: "high", packages: ["cl_instant_quote"] });
+      push({ key: "crew", title: "Every crew knows every home", why: "Today's homes, codes, notes and checklists with photo proof.", impact: "high", packages: ["cl_crew_app"] });
+      if (has(a, "services", "str")) push({ key: "turnovers", title: "Turnovers synced from host calendars", why: "Airbnb and VRBO checkouts become jobs automatically.", impact: "high", packages: ["cl_turnover_sync"] });
+      if (has(a, "recurringShare", "most") || has(a, "recurringShare", "half")) {
+        push({ key: "quality", title: "Keep recurring clients longer", why: "A quick rating after every clean catches problems before a cancellation.", impact: "medium", packages: ["cl_quality_check"] });
+        push({ key: "callouts", title: "Call-outs without chaos", why: "Homes reassigned and clients offered new times automatically.", impact: "medium", packages: ["cl_callout_cover"] });
+      }
+      break;
+    case "debris_removal":
+      push({ key: "quotes", title: "Price the pile from photos", why: "A load-size estimate and price range you approve before you roll a truck.", impact: "high", packages: ["dr_photo_quote"] });
+      if (has(a, "services", "dumpsters")) push({ key: "dumpsters", title: "Every dumpster tracked and billed", why: "Days left, swaps and extra-day fees billed automatically.", impact: "high", packages: ["dr_dumpster_tracker"] });
+      push({ key: "routes", title: "Fuller trucks, fewer dump runs", why: "Same-day jobs slotted into routes that fill the truck.", impact: "medium", packages: ["dr_route_loads"] });
+      if (has(a, "services", "yard") || has(a, "customers", "government")) push({ key: "storm", title: "Ready for storm season", why: "A storm waitlist, priority triage and mass updates when the calls flood in.", impact: "high", packages: ["dr_storm_mode"] });
+      push({ key: "disposal", title: "Know your profit per load", why: "Tipping fees, tonnage and donations logged on every job.", impact: "medium", packages: ["dr_disposal_ledger"] });
+      break;
+    case "landscaping":
+      push({ key: "routes", title: "Tighter routes, more lawns per day", why: "Recurring properties grouped by crew and day, with revenue per hour.", impact: "high", packages: ["ls_route_optimizer"] });
+      push({ key: "rain", title: "Rain days that reschedule themselves", why: "The schedule moves forward and every customer gets a text.", impact: "high", packages: ["ls_rain_delay"] });
+      push({ key: "upsell", title: "Sell the season, not just the mow", why: "Aeration, mulch, cleanups and treatments offered in the right week.", impact: has(a, "services", "cleanups") || has(a, "services", "treatments") ? "high" : "medium", packages: ["ls_seasonal_upsell"] });
+      if (has(a, "services", "design_install") || has(a, "services", "hardscape")) push({ key: "design", title: "Install estimates signed online", why: "Measurements, takeoffs and good-better-best proposals with a deposit.", impact: "high", packages: ["ls_design_estimates"] });
+      if (has(a, "services", "treatments")) push({ key: "applications", title: "Application records ready for inspection", why: "Every treatment logged with product, rate and license.", impact: "medium", packages: ["ls_application_log"] });
+      break;
     case "general":
       if (a.special.trim()) push({ key: "custom", title: "Your custom feature, scoped", why: "We'll design and price what you described before any work starts.", impact: "high", packages: ["gb_custom_feature"] });
       break;

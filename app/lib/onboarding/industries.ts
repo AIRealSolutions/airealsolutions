@@ -18,6 +18,7 @@ const SLUGS: Record<string, string> = {
   elder_care: "family-care", news_tools: "news", email_management: "email",
   travel_agent: "travel", stock_agent: "stocks", shopping_agent: "shopping", legal_agent: "legal",
   security_agent: "security", home_automation: "home-automation", personal_assistant: "personal-assistant", re_investor: "real-estate-investing",
+  cleaning_service: "cleaning",
 };
 export const slugOf = (code: string) => SLUGS[code] ?? code.replace(/_/g, "-");
 export const bySlug = (slug: string) => INDUSTRIES.find((d) => slugOf(d.code) === slug || d.code.replace(/_/g, "-") === slug);
