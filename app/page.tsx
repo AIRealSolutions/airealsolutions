@@ -65,7 +65,7 @@ export default function Home() {
     <main>
       <header className="site-header">
         <a className="brand" href="/" aria-label="AI Real Solutions home">
-          <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="32" height="32" /></span>
+          <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span>
           <span>Real Solutions</span>
         </a>
         <nav aria-label="Primary navigation">
@@ -209,7 +209,7 @@ export default function Home() {
       </section>
 
       <footer>
-        <div className="brand footer-brand"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="32" height="32" /></span><span>Real Solutions</span></div>
+        <div className="brand footer-brand"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span><span>Real Solutions</span></div>
         <p>Making real solutions for modern business objectives using AI tools.</p>
         <span>© {new Date().getFullYear()} AI Real Solutions</span>
       </footer>

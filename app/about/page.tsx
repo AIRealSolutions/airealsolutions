@@ -8,7 +8,7 @@ export default function AboutPage() {
   return (
     <main>
       <header className="site-header">
-        <a className="brand" href="/" aria-label="AI Real Solutions home"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="32" height="32" /></span><span>Real Solutions</span></a>
+        <a className="brand" href="/" aria-label="AI Real Solutions home"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span><span>Real Solutions</span></a>
         <nav aria-label="Primary navigation">
           <a href="/services">Services</a><a href="/products">Products</a><a href="/about">About</a><a href="/login">Login</a><a className="nav-cta" href="/contact">Start a Project</a>
         </nav>

@@ -105,7 +105,7 @@ export default function OfficeShell({ children }: { children: React.ReactNode })
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
         <a className={styles.brand} href="/office">
-          <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="32" height="32" /></span>
+          <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span>
           <span>
             <strong>The Office</strong>
             <small>AI Real Solutions LLC</small>

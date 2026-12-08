@@ -25,7 +25,7 @@ export default async function GolfLayout({ children }: Readonly<{ children: Reac
     <main className={styles.golf}>
       <header className="site-header">
         <a className="brand" href="/" aria-label="AI Real Solutions home">
-          <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="32" height="32" /></span>
+          <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span>
           <span>Real Solutions</span>
         </a>
         <nav aria-label="Golf Buddy navigation" className={styles.nav}>
