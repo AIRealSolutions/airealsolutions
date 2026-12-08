@@ -2,7 +2,7 @@
 // POST { project: "<slug>" } with the Factory session as `Authorization: Bearer <jwt>`.
 // Any project member may run it; it spends that member's Factory Credits.
 import { runSpecAgent, type SpecContext, type SynthesisBody } from "../../../lib/agents/spec-agent";
-import { creditCost, pickModel, projectEvent } from "../../../lib/agents/runs";
+import { creditCost, pickModel, projectEvent, quoteRun } from "../../../lib/agents/runs";
 import { HttpError, errorResponse, readJson, requireUser, serviceRpc, userRest, type FactoryUser } from "../../../lib/integrations/server";
 
 export const maxDuration = 300; // long syntheses can take a few minutes
@@ -11,9 +11,20 @@ const AGENT = "factory_manager";
 const STAGE = "synthesis";
 type Project = SpecContext["project"] & { id: string; slug: string };
 
-/** GET: is the Spec Agent configured on this deployment? Lets the UI choose AI vs template. */
-export async function GET() {
-  return Response.json({ configured: configured() });
+/**
+ * GET: is the Spec Agent configured on this deployment? Lets the UI choose AI vs template.
+ * With ?project=<slug> and the Factory session, also quotes what the next AI run will cost (shown on the button).
+ */
+export async function GET(request: Request) {
+  const project = new URL(request.url).searchParams.get("project");
+  if (!project || !request.headers.get("authorization")) return Response.json({ configured: configured() });
+  try {
+    const user = await requireUser(request);
+    const quote = await quoteRun(user, project, { stage: STAGE, agent: AGENT, task: "product_synthesis" }, 150);
+    return Response.json({ configured: configured(), quote });
+  } catch {
+    return Response.json({ configured: configured(), quote: null });
+  }
 }
 
 const configured = () =>

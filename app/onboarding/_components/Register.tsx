@@ -33,7 +33,7 @@ type Quote = { cost: number; balance: number; contact_name: string | null; busin
  * free; each later build costs Factory Credits, shown before they start.
  */
 export default function Register({
-  def, agent, path, session, initial, onSession, onRegistered,
+  def, agent, path, session, initial, onSession, onSignOut, onRegistered,
 }: {
   def: IndustryDef;
   agent: AgentPersona;
@@ -41,6 +41,8 @@ export default function Register({
   session: Session | null;
   initial: Registration;
   onSession: (s: Session | null) => void;
+  /** Signing out on purpose: also clears this browser's onboarding answers. */
+  onSignOut: () => void;
   onRegistered: (buildId: string, r: Registration) => void;
 }) {
   const [r, setR] = useState<Registration>(initial);
@@ -93,7 +95,7 @@ export default function Register({
     }
   }
 
-  if (session) return <StartSignedIn def={def} agent={agent} path={path} session={session} initial={initial} onSession={onSession} onRegistered={onRegistered} />;
+  if (session) return <StartSignedIn def={def} agent={agent} path={path} session={session} initial={initial} onSession={onSession} onSignOut={onSignOut} onRegistered={onRegistered} />;
 
   return (
     <section className="panel register">
@@ -153,7 +155,7 @@ export default function Register({
 
 /** Signed-in customers: no registration form, just start the build (credits charged for repeat builds). */
 function StartSignedIn({
-  def, agent, path, session, initial, onSession, onRegistered,
+  def, agent, path, session, initial, onSession, onSignOut, onRegistered,
 }: {
   def: IndustryDef;
   agent: AgentPersona;
@@ -161,6 +163,7 @@ function StartSignedIn({
   session: Session;
   initial: Registration;
   onSession: (s: Session | null) => void;
+  onSignOut: () => void;
   onRegistered: (buildId: string, r: Registration) => void;
 }) {
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -230,7 +233,7 @@ function StartSignedIn({
         <button className="btn" type="button" disabled={busy || short || (cost == null && !quoteFailed)} onClick={start}>
           {busy ? "Starting…" : cost ? `Start my build (${cost} credits) →` : "Start my build →"}
         </button>
-        <button type="button" className="chip" disabled={busy} onClick={() => { saveSession(null); onSession(null); }}>Use another email</button>
+        <button type="button" className="chip" disabled={busy} onClick={onSignOut}>Use another email</button>
       </div>
       {msg && <p className={`status-msg${msg.err ? " err" : ""}`} role="status">{msg.text}</p>}
     </section>

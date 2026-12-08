@@ -2,7 +2,7 @@
 // POST { project: "<slug>", mode?: "ai" | "template" } with the Factory session as `Authorization: Bearer <jwt>`.
 // "ai" runs the Site Agent and spends the caller's Factory Credits; "template" is free and needs no AI key.
 import { runSiteAgent, type SiteContext } from "../../../lib/agents/site-agent";
-import { creditCost, pickModel, projectEvent } from "../../../lib/agents/runs";
+import { creditCost, pickModel, projectEvent, quoteRun } from "../../../lib/agents/runs";
 import { HttpError, errorResponse, readJson, requireUser, serviceRpc, userRest, type FactoryUser } from "../../../lib/integrations/server";
 import { sanitizeSiteSpec, templateSiteSpec, type SiteSpec } from "../../../lib/site-spec";
 
@@ -14,8 +14,20 @@ const STAGE = "architecture";
 type Project = SiteContext["project"] & { id: string; slug: string };
 type SpecRow = { id: string; version: number; status: string; source: string; model: string | null; synthesis_version: number | null; created_at: string; content: SiteSpec };
 
-export async function GET() {
-  return Response.json({ configured: aiConfigured() });
+/**
+ * GET: is the Site Agent configured on this deployment? Lets the UI choose AI vs template.
+ * With ?project=<slug> and the Factory session, also quotes what the next AI run will cost (shown on the button).
+ */
+export async function GET(request: Request) {
+  const project = new URL(request.url).searchParams.get("project");
+  if (!project || !request.headers.get("authorization")) return Response.json({ configured: aiConfigured() });
+  try {
+    const user = await requireUser(request);
+    const quote = await quoteRun(user, project, { stage: STAGE, agent: AGENT, task: "site_spec" }, 250);
+    return Response.json({ configured: aiConfigured(), quote });
+  } catch {
+    return Response.json({ configured: aiConfigured(), quote: null });
+  }
 }
 
 const aiConfigured = () =>

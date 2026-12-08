@@ -33,6 +33,8 @@ export default function SiteSpecPanel({ projectSlug }: { projectSlug: string }) 
   const [subs, setSubs] = useState<Submission[]>([]);
   const [subCount, setSubCount] = useState(0);
   const [aiReady, setAiReady] = useState<boolean | null>(null);
+  // What the next AI run costs, priced by the server the same way it charges.
+  const [quote, setQuote] = useState<{ free: boolean; credits: number } | null>(null);
   const [busy, setBusy] = useState<"" | "ai" | "template" | "approve" | "share">("");
   const [msg, setMsg] = useState("");
   const [run, setRun] = useState<Run | null>(null);
@@ -72,14 +74,26 @@ export default function SiteSpecPanel({ projectSlug }: { projectSlug: string }) 
     }
   }, [projectSlug]);
 
+  const loadQuote = useCallback(async () => {
+    try {
+      const token = await factoryToken();
+      const r = await fetch(`/api/factory/site-spec?project=${encodeURIComponent(projectSlug)}`, token ? { headers: { Authorization: "Bearer " + token } } : {});
+      const d = await r.json();
+      setAiReady(Boolean(d?.configured));
+      setQuote(d?.quote ?? null);
+    } catch {
+      setAiReady(false);
+    }
+  }, [projectSlug]);
+
   useEffect(() => {
-    fetch("/api/factory/site-spec")
-      .then((r) => r.json())
-      .then((d) => setAiReady(Boolean(d?.configured)))
-      .catch(() => setAiReady(false));
+    void loadQuote();
     void load();
-  }, [load]);
-  useProjectChanged(() => void load());
+  }, [load, loadQuote]);
+  useProjectChanged(() => {
+    void load();
+    void loadQuote();
+  });
 
   async function generate(mode: "ai" | "template") {
     setBusy(mode);
@@ -179,11 +193,11 @@ export default function SiteSpecPanel({ projectSlug }: { projectSlug: string }) 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         {aiReady !== false && (
           <button className="button button-primary" onClick={() => void generate("ai")} disabled={!hasSynthesis || !!busy}>
-            {busy === "ai" ? "Site Agent working…" : latest ? "Regenerate with AI" : "Generate with AI"}
+            {busy === "ai" ? "Site Agent working…" : `${latest ? "Regenerate with AI" : "Generate with AI"}${quote ? (quote.free ? " (free)" : ` (${quote.credits.toLocaleString()} credits)`) : ""}`}
           </button>
         )}
         <button className={aiReady === false ? "button button-primary" : "button button-secondary"} onClick={() => void generate("template")} disabled={!hasSynthesis || !!busy}>
-          {busy === "template" ? "Building…" : "Template draft"}
+          {busy === "template" ? "Building…" : "Template draft (free)"}
         </button>
         {latest && latest.status === "draft" && (
           <button className="button button-secondary" onClick={() => void approve(latest)} disabled={!!busy}>

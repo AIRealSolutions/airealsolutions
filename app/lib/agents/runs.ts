@@ -59,6 +59,25 @@ export async function creditCost(user: FactoryUser, agent: string, multiplier: n
   return Math.max(1, Math.round(base * multiplier));
 }
 
+/**
+ * What the next run of `agent` on this project will cost the signed-in user, priced exactly as the run itself is
+ * (free phase, model routing, specialty estimate x model multiplier). Null when the project isn't theirs.
+ */
+export async function quoteRun(
+  user: FactoryUser,
+  projectSlug: string,
+  route: { stage: string; agent: string; task: string },
+  fallbackBase: number,
+): Promise<{ free: boolean; credits: number } | null> {
+  const projects = await userRest<{ id: string }[]>(user, `factory_projects?slug=eq.${encodeURIComponent(projectSlug)}&select=id&limit=1`);
+  const projectId = projects[0]?.id;
+  if (!projectId) return null;
+  const free = await userRest<boolean>(user, "rpc/factory_project_free_phase", { method: "POST", body: JSON.stringify({ p_project: projectId }) }).catch(() => false);
+  if (free) return { free: true, credits: 0 };
+  const { multiplier } = await pickModel(user, projectId, route);
+  return { free: false, credits: await creditCost(user, route.agent, multiplier, fallbackBase) };
+}
+
 /** Best-effort project audit event. */
 export async function projectEvent(user: FactoryUser, projectId: string, eventType: string, detail: object) {
   try {
