@@ -296,7 +296,7 @@ export default function Wizard({ industry: urlIndustry, path: urlPath }: { indus
   }
 
   function startOver() {
-    if (!window.confirm("Clear your answers and start over?")) return;
+    if (!window.confirm(session ? "Clear your answers and start a new build? A new build uses Factory Credits (your first build is free)." : "Clear your answers and start over?")) return;
     setA(emptyAnswers(startIndustry, startPath));
     setStep(0);
     setMaxStep(0);

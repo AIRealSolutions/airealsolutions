@@ -59,15 +59,18 @@ Every path has the onboarding agent beside the form and can switch industry at a
 ## Registration and tracking
 
 Every build starts with registration: name, business name, optional phone and an email verified with a 6-digit code
-(Supabase email OTP — the account is created on first use). Signed-in customers only confirm their details. "Start
-over" starts a new build, which is registered again.
+(Supabase email OTP — the account is created on first use). Signed-in customers don't register again: they
+start a new build with one click (`factory_onboarding_start`, which reuses the details from their latest build). A
+customer's first build is free; every later build costs 25 Factory Credits, charged when it starts (ledger
+`metadata.kind = 'onboarding_build'`, P0402 on a short balance). "Start over" starts a new build. See
+`docs/factory-onboarding-signed-in-start.sql`.
 
 - `factory_onboarding_builds`: one row per build: account, contact details, industry, path, where they came from
   (UTM tags, referrer, landing page), current and furthest step, discovery runs, agent messages, status
   (`started`, `completed`, or `abandoned` after 3 idle days) and the Factory project it became.
 - `factory_onboarding_events`: the timeline (registered, each step reached, industry switches, discovery runs, agent
   messages, completed).
-- RPCs: `factory_onboarding_register`, `factory_onboarding_track`, `factory_onboarding_complete` (signed-in users, own
+- RPCs: `factory_onboarding_register`, `factory_onboarding_start`, `factory_onboarding_start_quote`, `factory_onboarding_track`, `factory_onboarding_complete` (signed-in users, own
   builds only) and `factory_admin_onboarding_builds` (admins). Customers can read only their own rows.
 - The AI endpoints only serve registered builds: the browser sends the customer's token and build id, and the endpoint
   records the activity with `factory_onboarding_track` as that user (401 if the build isn't theirs).
