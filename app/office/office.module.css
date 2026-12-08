@@ -1,7 +1,7 @@
 .shell{display:grid;grid-template-columns:248px 1fr;min-height:100vh;background:var(--bg)}
 .sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--ink);color:#fff;padding:22px 14px;display:flex;flex-direction:column;gap:18px}
 .brand{display:flex;align-items:center;gap:10px;padding:0 8px}
-.brand :global(.brand-mark){background:#fff;color:var(--ink)}
+.brand :global(.brand-mark){background:#fff;color:var(--ink);border-color:transparent}
 .brand strong,.brand small{display:block;line-height:1.2}
 .brand small{color:#9fb6d9;font-size:.75rem}
 .nav{display:grid;gap:14px}

@@ -10,7 +10,7 @@ export default function BuildPage() {
     <main>
       <header className="site-header">
         <a className="brand" href="/" aria-label="AI Real Solutions home">
-          <span className="brand-mark">AI</span>
+          <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="32" height="32" /></span>
           <span>Real Solutions</span>
         </a>
         <nav aria-label="Primary navigation">
