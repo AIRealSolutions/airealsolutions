@@ -73,7 +73,7 @@ export async function GET(request: Request) {
     const pushed = await notifyOffice(rest, {
       title: "Today's plan",
       body: plan.big_goals.length ? plan.big_goals.map((g, i) => `${i + 1}. ${g.title}`).join("  ").slice(0, 180) : "Your plan is ready.",
-      url: "/office", tag: `brief-${date}`,
+      url: "/office/today", tag: `brief-${date}`,
     }, "brief").catch(() => null);
     await sendDueReminders(rest).catch(() => undefined);
 
@@ -106,7 +106,7 @@ async function sendBrief(date: string, plan: { brief: string; big_goals: BigGoal
     ...(plan.agenda.length ? plan.agenda.map((a) => `${a.start}–${a.end}  ${a.title}`) : ["(empty)"]),
     ...(reminders.length ? ["", "REMINDERS", ...reminders.map((r) => `${localTime(r.remind_at)}  ${r.title}`)] : []),
     "",
-    `Open the Office: ${site}/office`,
+    `Open today's plan: ${site}/office/today`,
   ];
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
