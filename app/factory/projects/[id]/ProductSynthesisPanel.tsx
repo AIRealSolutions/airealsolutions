@@ -1,5 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
+import {factoryToken} from "../../connections/session";
+import {notifyProjectChanged} from "./projectEvents";
 const URL="https://xqdsmbyealtammgmpsqe.supabase.co",KEY="sb_publishable_78q5LVudkA7u2hqsecLmAw_br2XlkUB",SESSION="airealsolutions.factory.session.v1";
 type Session={access_token:string;user:{id:string}}; type Synthesis={version:number;generatedAt:string;product_summary:string;problem_statement:string;desired_outcomes:string[];users_and_roles:string[];requirements:string[];user_stories:string[];acceptance_criteria:string[];screens_and_content:string[];workflows:string[];automation_opportunities:string[];integrations:string[];data_and_security:string[];economics_questions:string[];assumptions:string[];open_questions:string[];recommended_agents:string[];recommended_addons:string[];build_sequence:string[]};
 async function rest(path:string,s:Session,init:RequestInit={}){const r=await fetch(URL+"/rest/v1/"+path,{...init,headers:{apikey:KEY,Authorization:"Bearer "+s.access_token,"Content-Type":"application/json",...(init.headers||{})}});const d=await r.json().catch(()=>null);if(!r.ok)throw new Error(d?.message||"Factory request failed.");return d}
@@ -16,7 +18,7 @@ export default function ProductSynthesisPanel({projectSlug}:{projectSlug:string}
     fetch("/api/factory/synthesis").then(r=>r.json()).then(d=>setAiReady(Boolean(d?.configured))).catch(()=>setAiReady(false));
     try{
       const raw=localStorage.getItem(SESSION);if(!raw)return setMsg("Sign in to load onboarding data.");
-      const ss=JSON.parse(raw);setS(ss);
+      const saved=JSON.parse(raw);const fresh=await factoryToken().catch(()=>null);const ss={...saved,access_token:fresh||saved?.access_token};setS(ss);
       const ps=await rest("factory_projects?slug=eq."+encodeURIComponent(projectSlug)+"&select=id,name,stage,progress&limit=1",ss);const p=ps?.[0];if(!p)return setMsg("Project not available.");setProject(p);
       const ar=await rest("factory_intake_answers?project_id=eq."+p.id+"&select=field_key,answer",ss);const m:Record<string,string>={};ar.forEach((r:any)=>m[r.field_key]=typeof r.answer==="string"?r.answer:"");setAnswers(m);
       const rows:Row[]=await rest("factory_product_syntheses?project_id=eq."+p.id+"&select=id,version,content,status&order=version.desc&limit=20",ss);
@@ -35,7 +37,7 @@ export default function ProductSynthesisPanel({projectSlug}:{projectSlug:string}
       const d=await r.json().catch(()=>null);
       if(!r.ok){if(r.status===503){setAiReady(false);template();setMsg((d?.error||"The Spec Agent is not set up.")+" A template draft was built instead.");return}throw new Error(d?.error||"The Spec Agent failed.")}
       const row:Row=d.synthesis;setSyn({...row.content,version:row.version});setDraftId(row.id);setLatest(row.version);setRun(d.run);
-      setMsg(`Spec Agent drafted v${row.version}. Review it, then approve.`)
+      setMsg(`Spec Agent drafted v${row.version}. Review it, then approve.`);notifyProjectChanged()
     }catch(e){setMsg(e instanceof Error?e.message:"The Spec Agent failed.")}finally{setBusy("")}
   }
   async function approve(){if(!s||!project||!syn)return;setBusy("approve");try{const now=new Date().toISOString();
@@ -43,7 +45,7 @@ export default function ProductSynthesisPanel({projectSlug}:{projectSlug:string}
     else{await rest("factory_product_syntheses",s,{method:"POST",body:JSON.stringify({project_id:project.id,version:syn.version,content:syn,status:"approved",created_by:s.user.id,approved_at:now})})}
     await rest("factory_product_syntheses?project_id=eq."+project.id+"&status=eq.approved&version=lt."+syn.version,s,{method:"PATCH",body:JSON.stringify({status:"superseded"})});
     await rest("factory_artifacts",s,{method:"POST",body:JSON.stringify({project_id:project.id,artifact_type:"product_synthesis",title:`Product Synthesis v${syn.version}`,content:syn})});await rest("factory_project_assembly?project_id=eq."+project.id+"&stage_code=eq.intake",s,{method:"PATCH",body:JSON.stringify({status:"passed",completed_at:now})});await rest("factory_project_assembly?project_id=eq."+project.id+"&stage_code=eq.synthesis",s,{method:"PATCH",body:JSON.stringify({status:"passed",output:{version:syn.version,source:syn.source||"template"},started_at:now,completed_at:now})});await rest("factory_project_assembly?project_id=eq."+project.id+"&stage_code=eq.architecture",s,{method:"PATCH",body:JSON.stringify({status:"ready"})});
-    setApproved(syn.version);setLatest(v=>Math.max(v,syn.version));setDraftId(null);setMsg(`Product Synthesis v${syn.version} approved. Economics is the next assembly gate.`)}catch(e){setMsg(e instanceof Error?e.message:"Could not approve synthesis.")}finally{setBusy("")}}
+    setApproved(syn.version);setLatest(v=>Math.max(v,syn.version));setDraftId(null);setMsg(`Product Synthesis v${syn.version} approved. Next: generate and approve the Architecture below.`);notifyProjectChanged()}catch(e){setMsg(e instanceof Error?e.message:"Could not approve synthesis.")}finally{setBusy("")}}
   const pending=syn&&approved!==syn.version;
   return <section id="product-synthesis" style={{marginTop:32,border:"1px solid #ddd",borderRadius:18,padding:24}}><span className="product-tag">Factory Manager</span><h2>AI Product Synthesis</h2><p>This station converts the entire onboarding record into the canonical work order consumed by architecture, development, GitHub delivery, deployment and QA.</p>
     <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
