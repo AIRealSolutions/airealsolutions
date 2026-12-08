@@ -3,13 +3,12 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import styles from "./office.module.css";
-import { moduleForPath, moduleRoles, OFFICE_MODULES } from "./lib/modules";
+import { moduleForPath, moduleRoles, OFFICE_GROUPS, OFFICE_MODULES } from "./lib/modules";
 import { officeRole, SESSION_KEY, signedInEmail, type OfficeRole } from "./lib/client";
 import { OfficeRoleContext } from "./useOfficeRole";
 import { factoryToken } from "../factory/connections/session";
 
 type Gate = "checking" | "ok" | "denied" | "error";
-const GROUPS = ["Plan", "Run", "Money", "Factory", "Grow", "Admin"] as const;
 const ROLE_LABEL: Record<OfficeRole, string> = { owner: "Owner", assistant: "Assistant", cpa: "CPA" };
 
 /**
@@ -103,12 +102,12 @@ export default function OfficeShell({ children }: { children: React.ReactNode })
         </a>
         {/* A div, not <nav>: globals.css hides header <nav> links on small screens. */}
         <div className={styles.nav} role="navigation" aria-label="Office sections">
-          {GROUPS.filter((g) => OFFICE_MODULES.some((m) => m.group === g && allowed(m.slug))).map((group) => (
+          {OFFICE_GROUPS.filter((g) => OFFICE_MODULES.some((m) => m.group === g.key && allowed(m.slug))).map(({ key: group, label }) => (
             <div key={group} className={styles.navGroup}>
-              <span className={styles.navGroupLabel}>{group}</span>
+              {label && <span className={styles.navGroupLabel}>{label}</span>}
               {OFFICE_MODULES.filter((m) => m.group === group && allowed(m.slug)).map((m) => (
                 <a
-                  key={m.slug || "today"}
+                  key={m.slug || "dashboard"}
                   href={m.slug ? `/office/${m.slug}` : "/office"}
                   className={isActive(m.slug) ? styles.navActive : undefined}
                   aria-current={isActive(m.slug) ? "page" : undefined}

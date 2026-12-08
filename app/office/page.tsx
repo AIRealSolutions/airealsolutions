@@ -1,7 +1,7 @@
-import OfficeHome from "./OfficeHome";
+import OfficeDashboard from "./OfficeDashboard";
 
-export const metadata = { title: "Today" };
+export const metadata = { title: "Dashboard" };
 
 export default function OfficePage() {
-  return <OfficeHome />;
+  return <OfficeDashboard />;
 }
