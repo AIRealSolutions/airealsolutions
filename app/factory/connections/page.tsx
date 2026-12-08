@@ -6,7 +6,7 @@ export default function ConnectionsPage() {
   return (
     <main>
       <header className="site-header">
-        <a className="brand" href="/"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="32" height="32" /></span><span>Real Solutions</span></a>
+        <a className="brand" href="/"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span><span>Real Solutions</span></a>
         <nav>
           <a href="/factory/dashboard">My Factory</a>
           <a href="/build">New Project</a>
