@@ -12,6 +12,7 @@ import {
 
 type CalEvent = { id: string; day: string; summary: string; allDay: boolean; start: string; end: string; htmlLink: string; location: string | null };
 type Block = { id: string; business_id: string | null; weekday: number; start_time: string; end_time: string; label: string | null };
+type ProgressResult = { business: string; repo: string | null; path: string | null; status: string; summary?: string; added?: { id: string; title: string; due_on: string }[]; error?: string };
 type Entry = { key: string; start: string; end: string; title: string; kind: "event" | "block" | "reminder"; business_id: string | null; href?: string };
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -32,6 +33,8 @@ export default function ScheduleBoard() {
   const [repeating, setRepeating] = useState<{ tasks: Task[]; reminders: Reminder[] }>({ tasks: [], reminders: [] });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [pulling, setPulling] = useState(false);
+  const [progress, setProgress] = useState<ProgressResult[] | null>(null);
   const byId = useMemo(() => new Map(businesses.map((b) => [b.id, b])), [businesses]);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => shiftDate(week, i)), [week]);
 
@@ -76,6 +79,20 @@ export default function ScheduleBoard() {
     return list.sort((a, b) => a.start.localeCompare(b.start));
   };
 
+  const pullSteps = async () => {
+    setPulling(true);
+    setError("");
+    try {
+      const r = await api<{ results: ProgressResult[] }>("/api/office/progress-sync", { method: "POST", body: "{}" });
+      setProgress(r.results);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The Progress Agent failed.");
+    } finally {
+      setPulling(false);
+    }
+  };
+
   const weekLabel = `${new Date(`${week}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} – ${new Date(`${shiftDate(week, 6)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
 
   return (
@@ -84,9 +101,10 @@ export default function ScheduleBoard() {
         <div>
           <span className="product-tag">Run</span>
           <h1>Schedule</h1>
-          <p>Your Google Calendar, standing time blocks for each business, reminders and tasks due, one week at a time.</p>
+          <p>Your Google Calendar, standing time blocks for each business, reminders and tasks due, one week at a time. “Pull next steps” reads each repo&apos;s progress.md (also done every weekday morning).</p>
         </div>
         <div className={styles.headerActions}>
+          <button className="button" onClick={pullSteps} disabled={pulling} title="Read progress.md in each business's GitHub repo and add its next steps as tasks">{pulling ? "Reading repos…" : "Pull next steps"}</button>
           <button className="button button-secondary" onClick={() => setWeek(shiftDate(week, -7))} aria-label="Previous week">←</button>
           <button className="button button-secondary" onClick={() => setWeek(monday(today))} disabled={week === monday(today)}>This week</button>
           <button className="button button-secondary" onClick={() => setWeek(shiftDate(week, 7))} aria-label="Next week">→</button>
@@ -94,6 +112,29 @@ export default function ScheduleBoard() {
       </header>
       <ErrorBox message={bizError || error} />
       {calNote && <div className={styles.note}>Calendar not shown: {calNote} <a className={styles.smallLink} href="/factory/connections">Connections →</a></div>}
+
+      {progress && (
+        <article className={styles.card}>
+          <h2>Progress Agent</h2>
+          {progress.length === 0 && <p className={styles.muted}>No business has a GitHub repository set. Add one on Incubator → a business → Repo sync.</p>}
+          <ul className={styles.plainList}>
+            {progress.map((p) => (
+              <li key={p.business}>
+                <strong>{p.business}</strong>{" "}
+                <small className={styles.muted}>
+                  {p.repo}{p.path ? `/${p.path}` : ""} · {
+                    p.status === "added" ? `${p.added?.length} step${p.added?.length === 1 ? "" : "s"} added`
+                    : p.status === "unchanged" ? "progress.md unchanged since last read"
+                    : p.status === "no-file" ? "no progress.md in the repo"
+                    : p.status === "nothing-new" ? "no new next steps"
+                    : `error: ${p.error}`}
+                </small>
+                {p.added && p.added.length > 0 && <ul>{p.added.map((t) => <li key={t.id}>{t.title} <small className={styles.muted}>· {t.due_on}</small></li>)}</ul>}
+              </li>
+            ))}
+          </ul>
+        </article>
+      )}
 
       <h2 className={styles.sectionTitle}>{weekLabel}</h2>
       {loading && <p className={styles.muted}>Loading…</p>}
