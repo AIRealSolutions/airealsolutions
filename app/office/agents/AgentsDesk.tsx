@@ -19,6 +19,8 @@ const AGENTS: [string, string, string][] = [
   ["feed-ranker", "Feed Ranker", "Scores news for each business and suggests an action you accept or dismiss."],
   ["weekly-review", "Weekly Review", "Sunday summary with proposed goals you apply or skip."],
   ["receipt-reader", "Receipt Reader", "Reads a receipt photo into an expense you confirm."],
+  ["prospect-scout", "Prospect Scout", "Reads a photo of a business into a prospect form you check and save."],
+  ["opportunity-planner", "Opportunity Planner", "Picks the products that fit a prospect, from the photo and website scan."],
   ["bookkeeper", "Bookkeeper", "Suggests a category for bank transactions; nothing posts until you approve."],
   ["follow-up", "Follow-up Writer", "Drafts CRM emails; you edit and press Send."],
   ["plan-drafter", "Plan Drafter", "Drafts business, marketing, launch and licensing plans as new versions."],
