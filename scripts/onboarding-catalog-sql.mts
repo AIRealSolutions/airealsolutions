@@ -6,7 +6,7 @@
 
 import { writeFileSync } from "node:fs";
 import {
-  FREE_SITE_SPEC_RUNS, FREE_SYNTHESIS_RUNS, INDUSTRIES, NEW_ADDONS, PREMIUM_AGENTS, USD_PER_1000_CREDITS_CENTS, industryAddonRows, industryPackages,
+  FREE_SITE_SPEC_RUNS, FREE_SYNTHESIS_RUNS, INDUSTRIES, NEW_ADDONS, PERSONAL_PLAN, PREMIUM_AGENTS, USD_PER_1000_CREDITS_CENTS, industryAddonRows, industryPackages,
 } from "../app/lib/onboarding/catalog-data.ts";
 
 const q = (s: string | null) => (s === null ? "null" : `'${s.replace(/'/g, "''")}'`);
@@ -41,10 +41,11 @@ on conflict (code) do update set
   external_cost_notes = excluded.external_cost_notes, billing_mode = excluded.billing_mode, updated_at = now();
 `);
 
-// Plans
+// Plans: one per business industry. Personal services share the Basic tier (PERSONAL_PLAN), which is defined with the
+// other client tiers in docs/factory-tiers.sql, so it is not written here.
 out.push(`insert into public.factory_plans(code, name, monthly_price_cents, included_credits, overage_enabled, overage_price_per_1000_credits_cents, active)
 values
-${INDUSTRIES.map((d) => `  (${q(d.plan.code)}, ${q(d.plan.name)}, ${d.plan.monthly_price_cents}, ${d.plan.included_credits}, true, ${USD_PER_1000_CREDITS_CENTS}, true)`).join(",\n")}
+${INDUSTRIES.filter((d) => d.plan.code !== PERSONAL_PLAN.code).map((d) => `  (${q(d.plan.code)}, ${q(d.plan.name)}, ${d.plan.monthly_price_cents}, ${d.plan.included_credits}, true, ${USD_PER_1000_CREDITS_CENTS}, true)`).join(",\n")}
 on conflict (code) do update set name = excluded.name, monthly_price_cents = excluded.monthly_price_cents,
   included_credits = excluded.included_credits, overage_price_per_1000_credits_cents = excluded.overage_price_per_1000_credits_cents;
 `);
