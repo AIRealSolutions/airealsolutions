@@ -47,6 +47,7 @@ export type FeedEvent = {
   headline: string | null;
   lines: CallLine[];
   data?: { storylines?: string[] } | null;
+  audio?: number[]; // lines that have a recorded announcer voice
   at: string;
 };
 export type Feed = {
@@ -61,6 +62,9 @@ export type Feed = {
   events: FeedEvent[];
 };
 
+/** Where a recorded announcer line is served (cached by the CDN). */
+export const audioHref = (code: string, eventId: number, line: number) => `/api/golf/broadcast/audio/${code.toUpperCase()}/${eventId}/${line}`;
+
 export const liveHref = (code: string) => `/golf/live/${encodeURIComponent(code.toUpperCase())}`;
 
 export async function startBroadcast(pin: string, p: { title: string; format: "wolf" | "points"; course: string; players: string[]; musicUrl?: string }) {
@@ -72,15 +76,15 @@ export async function startBroadcast(pin: string, p: { title: string; format: "w
 export const getFeed = (code: string, after = 0) => golfRpc<Feed | null>("golf_broadcast_feed", { p_code: code, p_after: after });
 
 /** Sends one call through the announcer booth. Returns the new event id. */
-export async function sendCall(req: BroadcastRequest): Promise<{ id: number; ai: boolean; note?: string }> {
+export async function sendCall(req: BroadcastRequest): Promise<{ id: number; ai: boolean; voices: boolean; note?: string }> {
   const res = await fetch("/api/golf/broadcast", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req),
   });
-  const body = (await res.json().catch(() => ({}))) as { id?: number; ai?: boolean; note?: string; error?: string };
+  const body = (await res.json().catch(() => ({}))) as { id?: number; ai?: boolean; voices?: boolean; note?: string; error?: string };
   if (!res.ok || !body.id) throw new Error(body.error || "The call did not go out. Try again.");
-  return { id: body.id, ai: Boolean(body.ai), note: body.note };
+  return { id: body.id, ai: Boolean(body.ai), voices: Boolean(body.voices), note: body.note };
 }
 
 /* ---------- Facts for the booth (one hole, written as plain text) ---------- */
