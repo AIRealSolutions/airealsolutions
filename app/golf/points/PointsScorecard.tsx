@@ -32,6 +32,8 @@ import { shotYards, type Spot, type SpotLog } from "../lib/geo";
 import { useGps } from "../lib/useGps";
 import type { MapShot } from "../HoleMap";
 import GpsPanel, { SEAT_COLORS } from "../GpsPanel";
+import { useBroadcast } from "../BroadcastPanel";
+import { dotsHoleCall, dotsStandings, startFacts, type DotsCtx } from "../lib/broadcast";
 import styles from "../golf.module.css";
 
 type HoleEntry = {
@@ -131,6 +133,30 @@ export default function PointsScorecard({
   );
   const running = useMemo(() => pointsTotals(holeInputs, n, rules), [holeInputs, n, rules]);
   const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  // Broadcast mode: the booth works from the same numbers the scorecard shows.
+  const dotsCtx = (): DotsCtx => ({
+    names,
+    teams,
+    course: course ?? { name: "", holes: [] },
+    holes: holeInputs.map((h, idx) => ({ ...h, comment: draft.holes[idx]?.comment ?? "" })),
+    rules,
+    scramble: draft.scramble,
+  });
+  const broadcast = useBroadcast({
+    format: "points",
+    roundKey: `points|${draft.playedOn}|${draft.courseId}|${names.join(",")}`,
+    courseName: course?.name ?? "the course",
+    players: names,
+    pin,
+    holeCount: course?.holes.length ?? 0,
+    startFacts: () => startFacts({ format: "points", course: course?.name ?? "", names, teams }),
+    holeCall: (idx) => (course && draft.phase !== "setup" ? dotsHoleCall(dotsCtx(), idx) : null),
+    finalStandings: () => dotsStandings(dotsCtx()),
+  });
+  const goTo = (patch: Partial<Draft>) => {
+    if (draft.phase === "play") broadcast.holeDone(draft.current);
+    update(patch);
+  };
   // Captain's choice: one pick per team stroke (trimmed if the score went down).
   const shotsFor = (h: HoleEntry, team: Team) => {
     const count = h.strokes[captains[team]] ?? 0;
@@ -571,6 +597,7 @@ export default function PointsScorecard({
             onBack={() => update({ phase: "play" })}
           />
         </section>
+        {broadcast.panel}
       </div>
     );
   }
@@ -786,16 +813,16 @@ export default function PointsScorecard({
           <button
             type="button"
             className="button button-secondary"
-            onClick={() => (i === 0 ? update({ phase: "setup" }) : update({ current: i - 1 }))}
+            onClick={() => (i === 0 ? update({ phase: "setup" }) : goTo({ current: i - 1 }))}
           >
             {i === 0 ? "Setup" : "← Prev"}
           </button>
           {i < course.holes.length - 1 ? (
-            <button type="button" className={`button ${styles.greenButton}`} onClick={() => update({ current: i + 1 })}>
+            <button type="button" className={`button ${styles.greenButton}`} onClick={() => goTo({ current: i + 1 })}>
               Next hole →
             </button>
           ) : (
-            <button type="button" className={`button ${styles.greenButton}`} onClick={() => update({ phase: "review" })}>
+            <button type="button" className={`button ${styles.greenButton}`} onClick={() => goTo({ phase: "review" })}>
               Finish round
             </button>
           )}
@@ -807,7 +834,7 @@ export default function PointsScorecard({
               type="button"
               key={h.number}
               className={`${styles.dot} ${isPointsHoleComplete(holeInputs[idx]) ? styles.dotDone : ""} ${idx === i ? styles.dotCurrent : ""}`}
-              onClick={() => update({ current: idx })}
+              onClick={() => goTo({ current: idx })}
             >
               {h.number}
             </button>
@@ -817,7 +844,7 @@ export default function PointsScorecard({
 
       <section className={styles.card}>
         <p style={{ margin: 0 }}>
-          <button type="button" className={styles.textButton} onClick={() => update({ phase: "review" })}>
+          <button type="button" className={styles.textButton} onClick={() => goTo({ phase: "review" })}>
             Review and post the round
           </button>
           {" · "}
@@ -832,6 +859,7 @@ export default function PointsScorecard({
           </button>
         </p>
       </section>
+      {broadcast.panel}
     </div>
   );
 }
