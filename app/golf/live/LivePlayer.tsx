@@ -34,6 +34,14 @@ function castVoices(): Record<Voice, Speaker> {
   };
 }
 
+// Set by the player: called whenever the phone really starts talking (proves the voice is unlocked).
+let onSpeechStart: (() => void) | null = null;
+
+// A silent, looping sound keeps iPhones in "media" mode, so calls play even with the ring/silent
+// switch on silent and the page keeps its audio session between calls.
+const SILENCE =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
 function speak(line: CallLine, cast: Record<Voice, Speaker>): Promise<void> {
   return new Promise((resolve) => {
     if (typeof speechSynthesis === "undefined" || !line.text) return resolve();
@@ -43,12 +51,14 @@ function speak(line: CallLine, cast: Record<Voice, Speaker>): Promise<void> {
     u.lang = s.voice?.lang ?? "en-US";
     u.pitch = s.pitch;
     u.rate = s.rate;
+    u.onstart = () => onSpeechStart?.();
     // Phones sometimes never fire onend; don't let one stuck line freeze the broadcast.
     const guard = setTimeout(resolve, 2500 + line.text.split(/\s+/).length * 480);
     u.onend = u.onerror = () => {
       clearTimeout(guard);
       resolve();
     };
+    if (speechSynthesis.paused) speechSynthesis.resume(); // iPhones can leave the engine paused after the screen dims
     speechSynthesis.speak(u);
   });
 }
@@ -67,6 +77,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   const [musicVolume, setMusicVolume] = useState(0.7);
   const [musicNote, setMusicNote] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
+  const [voiceOk, setVoiceOk] = useState<boolean | null>(null);
 
   const lastId = useRef(0);
   const queue = useRef<FeedEvent[]>([]);
@@ -80,6 +91,10 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   const volumeRef = useRef(0.7);
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
   const cast = useRef<Record<Voice, Speaker> | null>(null);
+  const keepAlive = useRef<HTMLAudioElement | null>(null);
+  const eventsRef = useRef<FeedEvent[]>([]);
+  eventsRef.current = events;
+  onSpeechStart = () => setVoiceOk(true);
 
   const tracksRef = useRef<Track[]>([]);
   const trackIndexRef = useRef(0);
@@ -206,28 +221,68 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   }, [code, drain]);
 
   /* ---------- Join (must be a tap: phones only allow sound after one) ---------- */
-  const join = async () => {
+  // Everything that needs the tap happens synchronously first: iPhones only unlock the voice
+  // when speechSynthesis.speak() runs inside the tap itself, before any await.
+  const join = () => {
     joinedRef.current = true;
     setJoined(true);
-    try {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!ctx.current && AC) ctx.current = new AC();
-      await ctx.current?.resume();
-    } catch {}
+    setVoiceOk(null);
     if (typeof speechSynthesis !== "undefined") {
-      speechSynthesis.cancel();
-      speechSynthesis.getVoices();
-      speechSynthesis.onvoiceschanged = () => (cast.current = castVoices());
+      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       cast.current = castVoices();
+      speechSynthesis.onvoiceschanged = () => (cast.current = castVoices());
       const hello = new SpeechSynthesisUtterance("You're live with Golf Buddy.");
       const c = cast.current.pbp;
       if (c.voice) hello.voice = c.voice;
+      hello.onstart = () => setVoiceOk(true);
       speechSynthesis.speak(hello);
+      // No start within a few seconds means the phone blocked or muted the voice.
+      setTimeout(() => setVoiceOk((ok) => (ok ? ok : false)), 3500);
+    } else {
+      setVoiceOk(false);
     }
     try {
-      const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
-      wake.current = (await nav.wakeLock?.request("screen")) ?? null;
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!ctx.current && AC) ctx.current = new AC();
+      ctx.current?.resume().catch(() => {});
     } catch {}
+    try {
+      if (!keepAlive.current) {
+        const el = new Audio(SILENCE);
+        el.loop = true;
+        el.setAttribute("playsinline", "");
+        keepAlive.current = el;
+      }
+      keepAlive.current.play().catch(() => {});
+    } catch {}
+    // Read the latest call so you hear where the round stands right away.
+    const last = eventsRef.current[eventsRef.current.length - 1];
+    if (last) {
+      queue.current.push(last);
+      drain();
+    }
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
+    nav.wakeLock
+      ?.request("screen")
+      .then((w) => (wake.current = w))
+      .catch(() => {});
+  };
+
+  /** Reads one call again (a tap, so it also works when the phone blocked the automatic voice). */
+  const replay = (ev: FeedEvent) => {
+    if (!joinedRef.current) return join();
+    if (typeof speechSynthesis === "undefined") return;
+    speechSynthesis.cancel();
+    if (!cast.current) cast.current = castVoices();
+    ev.lines.forEach((line) => {
+      const u = new SpeechSynthesisUtterance(line.text);
+      const sp = cast.current![line.voice] ?? cast.current!.pbp;
+      if (sp.voice) u.voice = sp.voice;
+      u.pitch = sp.pitch;
+      u.rate = sp.rate;
+      u.onstart = () => setVoiceOk(true);
+      speechSynthesis.speak(u);
+    });
   };
 
   // Keep the screen awake again after the phone comes back to this tab.
@@ -244,6 +299,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     return () => {
       document.removeEventListener("visibilitychange", again);
       wake.current?.release().catch(() => {});
+      keepAlive.current?.pause();
       if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     };
   }, []);
@@ -274,7 +330,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   };
 
   const playSource = async (url: string, local: boolean) => {
-    if (!joinedRef.current) await join();
+    if (!joinedRef.current) join();
     audioEl.current?.pause();
     const el = new Audio();
     el.preload = "auto";
@@ -368,6 +424,18 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
         <button type="button" className="button button-secondary" onClick={join} style={{ marginBottom: 12 }}>
           🔊 Play the calls on this phone too
         </button>
+      )}
+
+      {joined && voiceOk === false && (
+        <section className={styles.card} role="alert" style={{ borderColor: "#dc2626" }}>
+          <h2>🔇 Can't hear the announcers?</h2>
+          <p className={styles.muted} style={{ marginTop: 0 }}>
+            Turn the volume up, flip the ring/silent switch off silent, and check the phone isn't on a Bluetooth device you can't hear. Then tap the button.
+          </p>
+          <button type="button" className={`button ${styles.greenButton}`} onClick={() => replay(eventsRef.current[eventsRef.current.length - 1] ?? { id: 0, kind: "shout", hole: null, headline: "Test", lines: [{ voice: "pbp", text: "Testing, one two. You're live with Golf Buddy." }], at: "" })}>
+            🔊 Test the voice
+          </button>
+        </section>
       )}
 
       {nowCalling && (
@@ -489,7 +557,10 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
           {latest.map((ev) => (
             <article key={ev.id} style={{ borderTop: "1px solid var(--line)", padding: "12px 0" }}>
               <strong>{ev.headline || (ev.kind === "shout" ? "From the cart" : "Update")}</strong>
-              <small className={styles.muted}> · {new Date(ev.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small>
+              <small className={styles.muted}> · {new Date(ev.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small>{" "}
+              <button type="button" className={styles.textButton} onClick={() => replay(ev)} aria-label={`Play the call: ${ev.headline ?? "update"}`}>
+                🔊 Play
+              </button>
               {ev.lines.map((l, i) => (
                 <p key={i} style={{ margin: "6px 0" }}>
                   <span className={styles.muted}>{VOICE_NAMES[l.voice]}:</span> {l.text}
