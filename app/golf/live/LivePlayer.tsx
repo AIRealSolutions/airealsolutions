@@ -17,19 +17,24 @@ type Speaker = { voice: SpeechSynthesisVoice | null; pitch: number; rate: number
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Picks a different English voice for each announcer when the phone has several. */
+// Voices that are listed on some phones but are novelty/character voices or often speak nothing.
+const ODD_VOICES = /novelty|bells|bubbles|whisper|zarvox|trinoids|bad news|good news|organ|cellos|jester|superstar|albert|wobble|boing|bahh|hysterical|deranged|fred|junior|kathy|ralph|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley/i;
+
 function castVoices(): Record<Voice, Speaker> {
   const all = typeof speechSynthesis === "undefined" ? [] : speechSynthesis.getVoices();
-  const english = all.filter((v) => /^en[-_]/i.test(v.lang));
+  const usable = all.filter((v) => v.localService !== false && !ODD_VOICES.test(v.name));
+  const english = usable.filter((v) => /^en[-_]/i.test(v.lang));
   const us = english.filter((v) => /en[-_]US/i.test(v.lang));
-  const pool = (us.length >= 2 ? us : english.length ? english : all).filter((v) => !/novelty|bells|bubbles|whisper|zarvox|trinoids|bad news|good news|organ|cellos|jester|superstar|albert|wobble|boing/i.test(v.name));
+  const pool = us.length >= 2 ? us : english;
   const prefer = (names: RegExp) => pool.find((v) => names.test(v.name));
-  const pbp = prefer(/aaron|alex|daniel|tom|fred|evan|nathan|google us english|david|guy/i) ?? pool[0] ?? null;
-  const color = prefer(/arthur|gordon|rishi|oliver|google uk english male|mark|ralph|reed/i) ?? pool.find((v) => v !== pbp) ?? pbp;
-  const desk = prefer(/samantha|ava|allison|susan|zoe|karen|moira|google us english female|zira|jenny|aria/i) ?? pool.find((v) => v !== pbp && v !== color) ?? pbp;
+  // No usable English voice found: leave voice unset and let the phone use its default voice.
+  const pbp = prefer(/aaron|alex|daniel|tom|evan|nathan|david|guy|samantha/i) ?? pool[0] ?? null;
+  const color = prefer(/arthur|gordon|rishi|oliver|mark|reed/i) ?? pool.find((v) => v !== pbp) ?? pbp;
+  const desk = prefer(/samantha|ava|allison|susan|zoe|karen|moira|zira|jenny|aria/i) ?? pool.find((v) => v !== pbp && v !== color) ?? pbp;
   return {
-    pbp: { voice: pbp, pitch: 1.05, rate: 1.08 },
-    color: { voice: color, pitch: color === pbp ? 0.75 : 0.9, rate: 0.98 },
-    desk: { voice: desk, pitch: desk === pbp ? 1.3 : 1.05, rate: 1.05 },
+    pbp: { voice: pbp, pitch: 1.05, rate: 1.05 },
+    color: { voice: color, pitch: color === pbp ? 0.8 : 0.95, rate: 0.98 },
+    desk: { voice: desk, pitch: desk === pbp ? 1.25 : 1.05, rate: 1.05 },
     host: { voice: pbp, pitch: 1, rate: 1 },
   };
 }
@@ -37,30 +42,63 @@ function castVoices(): Record<Voice, Speaker> {
 // Set by the player: called whenever the phone really starts talking (proves the voice is unlocked).
 let onSpeechStart: (() => void) | null = null;
 
-// A silent, looping sound keeps iPhones in "media" mode, so calls play even with the ring/silent
-// switch on silent and the page keeps its audio session between calls.
-const SILENCE =
-  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-
-function speak(line: CallLine, cast: Record<Voice, Speaker>): Promise<void> {
+/** Says one line once. Resolves true when the phone actually started talking. */
+function sayOnce(text: string, sp: Speaker | null): Promise<boolean> {
   return new Promise((resolve) => {
-    if (typeof speechSynthesis === "undefined" || !line.text) return resolve();
-    const u = new SpeechSynthesisUtterance(line.text);
-    const s = cast[line.voice] ?? cast.pbp;
-    if (s.voice) u.voice = s.voice;
-    u.lang = s.voice?.lang ?? "en-US";
-    u.pitch = s.pitch;
-    u.rate = s.rate;
-    u.onstart = () => onSpeechStart?.();
-    // Phones sometimes never fire onend; don't let one stuck line freeze the broadcast.
-    const guard = setTimeout(resolve, 2500 + line.text.split(/\s+/).length * 480);
-    u.onend = u.onerror = () => {
+    const u = new SpeechSynthesisUtterance(text);
+    if (sp?.voice) {
+      u.voice = sp.voice;
+      u.lang = sp.voice.lang;
+    } else {
+      u.lang = "en-US";
+    }
+    if (sp) {
+      u.pitch = sp.pitch;
+      u.rate = sp.rate;
+    }
+    let started = false;
+    let done = false;
+    const finish = (ok: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(noStart);
       clearTimeout(guard);
-      resolve();
+      resolve(ok);
     };
+    // Nothing within 2 seconds: this voice isn't working on this phone.
+    const noStart = setTimeout(() => {
+      if (!started) {
+        speechSynthesis.cancel();
+        finish(false);
+      }
+    }, 2000);
+    // Phones sometimes never fire onend; don't let one stuck line freeze the broadcast.
+    const guard = setTimeout(() => finish(started), 4000 + text.split(/\s+/).length * 500);
+    u.onstart = () => {
+      started = true;
+      clearTimeout(noStart);
+      onSpeechStart?.();
+    };
+    u.onend = () => finish(started);
+    u.onerror = () => finish(started);
     if (speechSynthesis.paused) speechSynthesis.resume(); // iPhones can leave the engine paused after the screen dims
     speechSynthesis.speak(u);
   });
+}
+
+/** Says a line in the announcer's voice; if that voice stays silent, falls back to the phone's default voice for good. */
+async function speak(line: CallLine, cast: Record<Voice, Speaker>): Promise<void> {
+  if (typeof speechSynthesis === "undefined" || !line.text) return;
+  const sp = cast[line.voice] ?? cast.pbp;
+  if (await sayOnce(line.text, sp)) return;
+  if (!sp.voice) return;
+  // Forget the voice that didn't work, for every announcer that used it.
+  const bad = sp.voice;
+  (Object.keys(cast) as Voice[]).forEach((k) => {
+    if (cast[k].voice === bad) cast[k] = { ...cast[k], voice: null };
+  });
+  await new Promise((r) => setTimeout(r, 150));
+  await sayOnce(line.text, { voice: null, pitch: sp.pitch, rate: sp.rate });
 }
 
 export default function LivePlayer({ code, compact = false }: { code: string; compact?: boolean }) {
@@ -91,7 +129,6 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   const volumeRef = useRef(0.7);
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
   const cast = useRef<Record<Voice, Speaker> | null>(null);
-  const keepAlive = useRef<HTMLAudioElement | null>(null);
   const eventsRef = useRef<FeedEvent[]>([]);
   eventsRef.current = events;
   onSpeechStart = () => setVoiceOk(true);
@@ -231,9 +268,9 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       cast.current = castVoices();
       speechSynthesis.onvoiceschanged = () => (cast.current = castVoices());
+      // The phone's default voice, which is the one most sure to work, unlocks speech inside the tap.
       const hello = new SpeechSynthesisUtterance("You're live with Golf Buddy.");
-      const c = cast.current.pbp;
-      if (c.voice) hello.voice = c.voice;
+      hello.lang = "en-US";
       hello.onstart = () => setVoiceOk(true);
       speechSynthesis.speak(hello);
       // No start within a few seconds means the phone blocked or muted the voice.
@@ -245,15 +282,6 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!ctx.current && AC) ctx.current = new AC();
       ctx.current?.resume().catch(() => {});
-    } catch {}
-    try {
-      if (!keepAlive.current) {
-        const el = new Audio(SILENCE);
-        el.loop = true;
-        el.setAttribute("playsinline", "");
-        keepAlive.current = el;
-      }
-      keepAlive.current.play().catch(() => {});
     } catch {}
     // Read the latest call so you hear where the round stands right away.
     const last = eventsRef.current[eventsRef.current.length - 1];
@@ -273,16 +301,16 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     if (!joinedRef.current) return join();
     if (typeof speechSynthesis === "undefined") return;
     speechSynthesis.cancel();
-    if (!cast.current) cast.current = castVoices();
-    ev.lines.forEach((line) => {
-      const u = new SpeechSynthesisUtterance(line.text);
-      const sp = cast.current![line.voice] ?? cast.current!.pbp;
-      if (sp.voice) u.voice = sp.voice;
-      u.pitch = sp.pitch;
-      u.rate = sp.rate;
-      u.onstart = () => setVoiceOk(true);
-      speechSynthesis.speak(u);
-    });
+    queue.current = [];
+    // Speaking right after cancel() is sometimes dropped on iPhones; the default voice goes first, inside the tap.
+    const first = new SpeechSynthesisUtterance(ev.headline || "Here's the call.");
+    first.lang = "en-US";
+    first.onstart = () => setVoiceOk(true);
+    speechSynthesis.speak(first);
+    setTimeout(() => {
+      queue.current.push({ ...ev, headline: ev.headline });
+      drain();
+    }, 300);
   };
 
   // Keep the screen awake again after the phone comes back to this tab.
@@ -299,7 +327,6 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     return () => {
       document.removeEventListener("visibilitychange", again);
       wake.current?.release().catch(() => {});
-      keepAlive.current?.pause();
       if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     };
   }, []);
@@ -435,6 +462,11 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
           <button type="button" className={`button ${styles.greenButton}`} onClick={() => replay(eventsRef.current[eventsRef.current.length - 1] ?? { id: 0, kind: "shout", hole: null, headline: "Test", lines: [{ voice: "pbp", text: "Testing, one two. You're live with Golf Buddy." }], at: "" })}>
             🔊 Test the voice
           </button>
+          <p className={styles.holeMeta} style={{ marginBottom: 0 }}>
+            {typeof speechSynthesis === "undefined"
+              ? "This browser has no text-to-speech. Try Safari on iPhone or Chrome on Android."
+              : `This phone lists ${speechSynthesis.getVoices().length} voices. Announcer voice: ${cast.current?.pbp.voice?.name ?? "phone default"}.`}
+          </p>
         </section>
       )}
 
