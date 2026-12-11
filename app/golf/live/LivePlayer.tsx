@@ -4,7 +4,7 @@
 // down, plays a chime, reads the booth's lines in a different voice per announcer, then brings the
 // music back up. Music comes from the phone (pick songs) or a stream link.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getFeed, VOICE_NAMES, VOICE_ROLES, type CallLine, type Feed, type FeedEvent, type Voice } from "../lib/broadcast";
+import { audioHref, getFeed, VOICE_NAMES, VOICE_ROLES, type CallLine, type Feed, type FeedEvent, type Voice } from "../lib/broadcast";
 import styles from "../golf.module.css";
 
 const POLL_MS = 3000;
@@ -186,6 +186,49 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     await sleep(800);
   }, []);
 
+  /* ---------- Recorded announcer voices (played through Web Audio, like the chime) ---------- */
+  const loadRecordings = async (ev: FeedEvent): Promise<(AudioBuffer | null)[]> => {
+    const ac = ctx.current;
+    const have = new Set(ev.audio ?? []);
+    return Promise.all(
+      ev.lines.map(async (_, i) => {
+        if (!ac || !have.has(i)) return null;
+        try {
+          const res = await fetch(audioHref(code, ev.id, i));
+          if (!res.ok) return null;
+          const data = await res.arrayBuffer();
+          return await new Promise<AudioBuffer | null>((resolve) => {
+            // Callback form: older iPhones don't return a promise from decodeAudioData.
+            const p = ac.decodeAudioData(data, (b) => resolve(b), () => resolve(null));
+            if (p && typeof p.then === "function") p.then(resolve, () => resolve(null));
+          });
+        } catch {
+          return null;
+        }
+      }),
+    );
+  };
+
+  const playClip = (buffer: AudioBuffer) =>
+    new Promise<boolean>((resolve) => {
+      const ac = ctx.current;
+      if (!ac) return resolve(false);
+      if (ac.state !== "running") ac.resume().catch(() => {});
+      try {
+        const src = ac.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ac.destination);
+        const guard = setTimeout(() => resolve(true), buffer.duration * 1000 + 1500);
+        src.onended = () => {
+          clearTimeout(guard);
+          resolve(true);
+        };
+        src.start();
+      } catch {
+        resolve(false);
+      }
+    });
+
   const drain = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
@@ -202,11 +245,20 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
           else el!.pause();
           await sleep(650);
         }
+        // Fetch the recorded voices while the chime plays.
+        const recordings = loadRecordings(ev);
         await chime();
+        const clips = await recordings;
         if (!cast.current) cast.current = castVoices();
-        for (const line of ev.lines) {
+        for (let li = 0; li < ev.lines.length; li++) {
           if (!callsOnRef.current) break;
-          await speak(line, cast.current);
+          const clip = clips[li];
+          if (clip && (await playClip(clip))) {
+            setVoiceOk(true);
+            await sleep(120);
+            continue;
+          }
+          await speak(ev.lines[li], cast.current); // no recording: the phone's own voice
           await sleep(180);
         }
         if (playing && el) {
@@ -220,7 +272,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
         if (!busy.current) setNowCalling(null);
       }, 6000);
     }
-  }, [chime, level]);
+  }, [chime, level]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- Feed polling ---------- */
   useEffect(() => {
@@ -268,9 +320,11 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       cast.current = castVoices();
       speechSynthesis.onvoiceschanged = () => (cast.current = castVoices());
-      // The phone's default voice, which is the one most sure to work, unlocks speech inside the tap.
-      const hello = new SpeechSynthesisUtterance("You're live with Golf Buddy.");
+      // A silent line in the phone's default voice unlocks the backup voice inside the tap.
+      // (Calls play as recorded announcer voices; the phone's voice is only used if a recording is missing.)
+      const hello = new SpeechSynthesisUtterance("Golf Buddy live.");
       hello.lang = "en-US";
+      hello.volume = 0;
       hello.onstart = () => setVoiceOk(true);
       speechSynthesis.speak(hello);
       // No start within a few seconds means the phone blocked or muted the voice.
@@ -299,9 +353,14 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   /** Reads one call again (a tap, so it also works when the phone blocked the automatic voice). */
   const replay = (ev: FeedEvent) => {
     if (!joinedRef.current) return join();
-    if (typeof speechSynthesis === "undefined") return;
-    speechSynthesis.cancel();
     queue.current = [];
+    ctx.current?.resume().catch(() => {});
+    if (ev.audio?.length || typeof speechSynthesis === "undefined") {
+      queue.current.push(ev);
+      drain();
+      return;
+    }
+    speechSynthesis.cancel();
     // Speaking right after cancel() is sometimes dropped on iPhones; the default voice goes first, inside the tap.
     const first = new SpeechSynthesisUtterance(ev.headline || "Here's the call.");
     first.lang = "en-US";

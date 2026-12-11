@@ -104,7 +104,7 @@ export function useBroadcast(opts: {
           onSent?.();
           setStatus(
             r.ai || !h.ai
-              ? { tone: "ok", text: `On air: ${call.headline}` }
+              ? { tone: "ok", text: `On air: ${call.headline}${r.voices ? "" : " (phone voices: recorded voices aren't set up)"}` }
               : { tone: "warn", text: `Sent without the AI booth${r.note ? `: ${r.note}` : "."}` },
           );
         } catch (e) {

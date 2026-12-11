@@ -5,6 +5,7 @@
 import { golfRpc } from "../../../golf/lib/api";
 import type { BroadcastRequest, CallLine, Feed } from "../../../golf/lib/broadcast";
 import { BoothError, callTheShot, type PastCall } from "../../../lib/golf/announcer";
+import { recordCall } from "../../../lib/golf/voices";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -59,6 +60,9 @@ export async function POST(req: Request) {
     }
   }
 
+  // Real announcer voices, recorded once here so every phone plays the same audio.
+  const audio = await recordCall(lines).catch(() => null);
+
   try {
     const posted = await golfRpc<{ id?: number; error?: string }>("golf_broadcast_post", {
       p_code: code,
@@ -69,12 +73,13 @@ export async function POST(req: Request) {
         headline,
         lines,
         data: storylines ? { storylines } : null,
+        audio: audio ?? [],
         ...(body.standings ? { standings: body.standings } : {}),
         ...(typeof body.musicUrl === "string" ? { musicUrl: body.musicUrl } : {}),
       },
     });
     if (!posted?.id) return Response.json({ error: posted?.error || "The call did not go out." }, { status: 403 });
-    return Response.json({ id: posted.id, ai, note });
+    return Response.json({ id: posted.id, ai, voices: Boolean(audio?.some(Boolean)), note });
   } catch (e) {
     console.error("golf broadcast post failed", e);
     return Response.json({ error: "The broadcast service is unavailable. Try again." }, { status: 502 });
