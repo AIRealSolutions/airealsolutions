@@ -11,7 +11,7 @@ export const metadata = {
 export default async function WolfPage() {
   const pin = await getPin();
   const [courses, settings, roster] = await Promise.all([
-    golfRead<Course[]>("golf_courses", { p_pin: pin }, [], 300),
+    golfRead<Course[]>("golf_courses", { p_pin: pin }, [], 60),
     getSettings(),
     getRoster(pin),
   ]);

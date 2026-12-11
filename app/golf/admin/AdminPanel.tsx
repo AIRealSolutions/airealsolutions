@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatDate, golfRpc, normalizeSettings, playerHref, type GolfSettings, type Tees } from "../lib/api";
 import CourseMaps from "./CourseMaps";
+import ScanCard from "./ScanCard";
 import styles from "../golf.module.css";
 
 type Player = {
@@ -32,7 +33,7 @@ type AdminData = {
   loginCode?: string; // only right after "Create sign-in code"
   loginCodeFor?: string;
 };
-type Tab = "settings" | "players" | "maps" | "rounds" | "pins";
+type Tab = "settings" | "players" | "course" | "maps" | "rounds" | "pins";
 type PlayerForm = {
   id?: number;
   name: string;
@@ -222,6 +223,7 @@ export default function AdminPanel() {
   const tabs: [Tab, string][] = [
     ["settings", "Bets & games"],
     ["players", `Players (${data.players.length})`],
+    ["course", "Add a course"],
     ["maps", "Course maps"],
     ["rounds", "Rounds"],
     ["pins", "PINs"],
@@ -562,6 +564,8 @@ export default function AdminPanel() {
           )}
         </>
       )}
+
+      {tab === "course" && <ScanCard pin={pin} />}
 
       {tab === "maps" && (
         <CourseMaps pin={pin} busy={busy} save={(courseId, holes, label) => call("save_layout", { courseId, holes }, pin, label)} />

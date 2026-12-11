@@ -1,0 +1,308 @@
+"use client";
+
+// Broadcast mode, scorekeeper side. Go live, show the code/QR to the group, and every finished hole is
+// sent to the AI booth when you move to the next hole. Shouts and the final wrap go out from here too.
+import { useCallback, useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
+import { SITE_URL, PIN_STORAGE_KEY } from "./lib/api";
+import { liveHref, sendCall, startBroadcast, type CallLine, type EventKind, type Standings } from "./lib/broadcast";
+import LivePlayer from "./live/LivePlayer";
+import styles from "./golf.module.css";
+
+const HOST_KEY = "golfbuddy.broadcast.host.v1";
+
+export type HoleCall = { facts: string; headline: string; fallback: CallLine[]; standings: Standings };
+
+type HostState = {
+  code: string;
+  hostKey: string;
+  roundKey: string; // which scorecard this broadcast belongs to
+  sent: Record<number, string>; // hole index -> facts that went out
+  ai: boolean;
+  ended?: boolean;
+};
+
+type Status = { tone: "ok" | "busy" | "warn"; text: string } | null;
+
+function load(): HostState | null {
+  try {
+    const raw = localStorage.getItem(HOST_KEY);
+    return raw ? (JSON.parse(raw) as HostState) : null;
+  } catch {
+    return null;
+  }
+}
+function save(state: HostState | null) {
+  try {
+    if (state) localStorage.setItem(HOST_KEY, JSON.stringify(state));
+    else localStorage.removeItem(HOST_KEY);
+  } catch {}
+}
+
+/**
+ * Scorecards use it like this:
+ *   const broadcast = useBroadcast({...});
+ *   broadcast.holeDone(index)   // when leaving a finished hole
+ *   {broadcast.panel}           // the card with the code, shouts and the final wrap
+ */
+export function useBroadcast(opts: {
+  format: "wolf" | "points";
+  roundKey: string;
+  courseName: string;
+  players: string[];
+  pin: string;
+  startFacts: () => string;
+  holeCall: (index: number) => HoleCall | null;
+  holeCount: number;
+  finalStandings: () => Standings;
+}) {
+  const [host, setHost] = useState<HostState | null>(null);
+  const [status, setStatus] = useState<Status>(null);
+  const [title, setTitle] = useState("");
+  const [musicUrl, setMusicUrl] = useState("");
+  const [shout, setShout] = useState("");
+  const [qr, setQr] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [listenHere, setListenHere] = useState(false);
+  const [open, setOpen] = useState(true);
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const hostRef = useRef<HostState | null>(null);
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
+
+  useEffect(() => {
+    const saved = load();
+    // A broadcast from an older scorecard doesn't carry over to a new round.
+    if (saved && saved.roundKey === opts.roundKey && !saved.ended) {
+      hostRef.current = saved;
+      setHost(saved);
+    }
+  }, [opts.roundKey]);
+
+  const update = (next: HostState | null) => {
+    hostRef.current = next;
+    setHost(next);
+    save(next);
+  };
+
+  useEffect(() => {
+    if (!host) return setQr(null);
+    QRCode.toDataURL(`${SITE_URL}${liveHref(host.code)}`, { margin: 1, width: 360 })
+      .then(setQr)
+      .catch(() => setQr(null));
+  }, [host?.code]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Sends calls one at a time so they arrive in order. */
+  const send = useCallback(
+    (kind: EventKind, call: { facts: string; headline: string; fallback: CallLine[]; standings?: Standings; hole?: number | null }, onSent?: () => void) => {
+      const h = hostRef.current;
+      if (!h) return;
+      chain.current = chain.current.then(async () => {
+        setStatus({ tone: "busy", text: h.ai ? "The booth is calling it…" : "Sending…" });
+        try {
+          const r = await sendCall({ code: h.code, hostKey: h.hostKey, kind, noAi: !h.ai, ...call });
+          onSent?.();
+          setStatus(
+            r.ai || !h.ai
+              ? { tone: "ok", text: `On air: ${call.headline}` }
+              : { tone: "warn", text: `Sent without the AI booth${r.note ? `: ${r.note}` : "."}` },
+          );
+        } catch (e) {
+          setStatus({ tone: "warn", text: `${(e as Error).message} It will try again when you next tap Next hole or send the wrap.` });
+        }
+      });
+    },
+    [],
+  );
+
+  const holeDone = useCallback(
+    (index: number) => {
+      const h = hostRef.current;
+      if (!h || h.ended) return;
+      const call = optsRef.current.holeCall(index);
+      if (!call) return;
+      if (h.sent[index] === call.facts) return; // already on air, nothing changed
+      const correction = h.sent[index] !== undefined;
+      const facts = correction ? `CORRECTION: the scorekeeper fixed this hole. Call the corrected result briefly.\n${call.facts}` : call.facts;
+      send("hole", { ...call, facts, hole: index + 1 }, () => {
+        const cur = hostRef.current;
+        if (cur) update({ ...cur, sent: { ...cur.sent, [index]: call.facts } });
+      });
+    },
+    [send],
+  );
+
+  const goLive = async () => {
+    setStarting(true);
+    setStatus(null);
+    try {
+      let pin = opts.pin;
+      try {
+        pin = pin || localStorage.getItem(PIN_STORAGE_KEY) || "";
+      } catch {}
+      const { code, hostKey } = await startBroadcast(pin, {
+        title: title.trim() || `${opts.format === "wolf" ? "Wolf" : "Dots"} at ${opts.courseName}`,
+        format: opts.format,
+        course: opts.courseName,
+        players: opts.players,
+        musicUrl: musicUrl.trim() || undefined,
+      });
+      update({ code, hostKey, roundKey: opts.roundKey, sent: {}, ai: true });
+      send("start", {
+        facts: opts.startFacts(),
+        headline: "We're live!",
+        fallback: [{ voice: "pbp", text: `Welcome to Golf Buddy Live from ${opts.courseName}. ${opts.players.join(", ")} are on the tee.` }],
+      });
+    } catch (e) {
+      setStatus({ tone: "warn", text: (e as Error).message });
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const sendShout = () => {
+    const text = shout.trim();
+    if (!text) return;
+    setShout("");
+    send("shout", {
+      facts: `The scorekeeper says: "${text.slice(0, 500)}"`,
+      headline: "From the cart",
+      fallback: [{ voice: "host", text: text.slice(0, 400) }],
+    });
+  };
+
+  const sendWrap = () => {
+    const h = hostRef.current;
+    if (!h) return;
+    // Any finished hole that hasn't gone out yet goes first.
+    for (let i = 0; i < optsRef.current.holeCount; i++) holeDone(i);
+    const s = optsRef.current.finalStandings();
+    const facts = [
+      `Final wrap. ${s.thru} of ${s.of} holes played.`,
+      s.teams ? `Final team score: ${s.teams.map((t) => `${t.name} ${t.points}`).join(", ")}.` : "",
+      `Final standings: ${s.rows.map((r, i) => `${i + 1}. ${r.name} ${r.points} points${r.money ? `, ${r.money}` : ""}`).join("; ")}.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    send("end", { facts, headline: "That's the round!", standings: s, fallback: [{ voice: "pbp", text: `That's the round. ${s.rows[0]?.name ?? ""} finishes on top.` }] }, () => {
+      const cur = hostRef.current;
+      if (cur) update({ ...cur, ended: true });
+    });
+  };
+
+  const share = async () => {
+    if (!host) return;
+    const url = `${SITE_URL}${liveHref(host.code)}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Golf Buddy Live", text: "Tune in to our round:", url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setStatus({ tone: "ok", text: "Link copied." });
+      }
+    } catch {}
+  };
+
+  const statusColor = status?.tone === "warn" ? "#991b1b" : status?.tone === "busy" ? "var(--muted)" : "var(--green)";
+
+  const panel = (
+    <section className={styles.card}>
+      <div className={styles.holeHead}>
+        <h2>📣 Broadcast {host && !host.ended ? <span style={{ color: "#dc2626", fontSize: "0.9rem" }}>● LIVE</span> : null}</h2>
+        <button type="button" className={styles.textButton} onClick={() => setOpen(!open)}>
+          {open ? "Hide" : "Show"}
+        </button>
+      </div>
+      {open && !host && (
+        <>
+          <p className={styles.muted}>
+            AI announcers call every hole on everyone's phone, over their music. Go live, have the group scan the code, and keep scoring as usual.
+          </p>
+          <label className={styles.field}>
+            <span>Broadcast title (optional)</span>
+            <input className={styles.input} maxLength={120} value={title} placeholder={`${opts.format === "wolf" ? "Wolf" : "Dots"} at ${opts.courseName}`} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <label className={styles.field}>
+            <span>Music stream link for everyone (optional)</span>
+            <input className={styles.input} type="url" inputMode="url" value={musicUrl} placeholder="https://… (each phone can also pick its own songs)" onChange={(e) => setMusicUrl(e.target.value)} />
+          </label>
+          <button type="button" className={`button ${styles.greenButton}`} onClick={goLive} disabled={starting}>
+            {starting ? "Going live…" : "🔴 Go live"}
+          </button>
+        </>
+      )}
+      {open && host && (
+        <>
+          <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+            {qr && <img src={qr} alt={`QR code to join broadcast ${host.code}`} width={150} height={150} style={{ borderRadius: 12, background: "#fff" }} />}
+            <div>
+              <p className={styles.holeMeta} style={{ margin: 0 }}>Scan, or go to {SITE_URL.replace(/^https?:\/\//, "")}/golf/live and enter:</p>
+              <p style={{ fontSize: "2rem", fontWeight: 800, letterSpacing: "0.15em", margin: "4px 0" }}>{host.code}</p>
+              <button type="button" className={styles.textButton} onClick={share}>
+                Share the link
+              </button>
+            </div>
+          </div>
+          {status && (
+            <p role="status" style={{ color: statusColor, margin: "12px 0 0" }}>
+              {status.text}
+            </p>
+          )}
+          {!host.ended && (
+            <>
+              <label className={styles.field} style={{ marginTop: 14 }}>
+                <span>Say something on air</span>
+                <textarea
+                  className={styles.textarea}
+                  maxLength={500}
+                  value={shout}
+                  placeholder="Beer cart's coming! · Marc just sank a 40-footer · Pressing the bet on 14"
+                  onChange={(e) => setShout(e.target.value)}
+                />
+              </label>
+              <div className={styles.chips}>
+                <button type="button" className={styles.chip} onClick={sendShout} disabled={!shout.trim()}>
+                  🎙️ Send to the booth
+                </button>
+                <button type="button" className={styles.chip} onClick={sendWrap}>
+                  🏆 Send the final wrap
+                </button>
+              </div>
+              <label className={styles.ruleRow}>
+                <span>AI announcers (off = plain calls)</span>
+                <input type="checkbox" checked={host.ai} onChange={(e) => update({ ...host, ai: e.target.checked })} />
+              </label>
+              <p className={styles.holeMeta}>Each finished hole goes on air when you tap Next hole. Fixing a hole later sends a correction.</p>
+            </>
+          )}
+          {host.ended && <p className={styles.holeMeta}>Broadcast over. Listeners can still read every call.</p>}
+          <p style={{ margin: "10px 0 0" }}>
+            <a className={styles.textButton} href={liveHref(host.code)} target="_blank" rel="noreferrer">
+              Open the listener page
+            </a>
+            {" · "}
+            <button type="button" className={styles.textButton} onClick={() => setListenHere(!listenHere)}>
+              {listenHere ? "Stop playing here" : "Play the calls and music on this phone"}
+            </button>
+            {" · "}
+            <button
+              type="button"
+              className={styles.textButton}
+              onClick={() => {
+                if (confirm("Stop broadcasting from this phone? Listeners keep the calls so far.")) update(null);
+              }}
+            >
+              Leave broadcast
+            </button>
+          </p>
+          {listenHere && (
+            <div style={{ marginTop: 14 }}>
+              <LivePlayer code={host.code} compact />
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+
+  return { live: Boolean(host && !host.ended), holeDone, panel };
+}

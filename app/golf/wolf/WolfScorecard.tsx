@@ -8,6 +8,8 @@ import PostRound from "../PostRound";
 import PlayerPicker from "../PlayerPicker";
 import GpsPanel from "../GpsPanel";
 import { useGps } from "../lib/useGps";
+import { useBroadcast } from "../BroadcastPanel";
+import { startFacts, wolfHoleCall, wolfStandings, type WolfCtx } from "../lib/broadcast";
 import styles from "../golf.module.css";
 
 type HoleEntry = { strokes: (number | null)[]; partnerSeat: number | null; loneWolf: boolean; comment: string };
@@ -90,6 +92,29 @@ export default function WolfScorecard({
   );
   const running = useMemo(() => totals(holeInputs, n, rules), [holeInputs, n, rules]);
   const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  // Broadcast mode: the booth works from the same numbers the scorecard shows.
+  const wolfCtx = (): WolfCtx => ({
+    names,
+    course: course ?? { name: "", holes: [] },
+    holes: holeInputs.map((h, idx) => ({ ...h, comment: draft.holes[idx]?.comment ?? "" })),
+    rules,
+    bet,
+  });
+  const broadcast = useBroadcast({
+    format: "wolf",
+    roundKey: `wolf|${draft.playedOn}|${draft.courseId}|${names.join(",")}`,
+    courseName: course?.name ?? "the course",
+    players: names,
+    pin,
+    holeCount: course?.holes.length ?? 0,
+    startFacts: () => startFacts({ format: "wolf", course: course?.name ?? "", names, bet, first: names[0] }),
+    holeCall: (idx) => (course && draft.phase !== "setup" ? wolfHoleCall(wolfCtx(), idx) : null),
+    finalStandings: () => wolfStandings(wolfCtx()),
+  });
+  const goTo = (patch: Partial<Draft>) => {
+    if (draft.phase === "play") broadcast.holeDone(draft.current);
+    update(patch);
+  };
   const updateHole = (index: number, patch: Partial<HoleEntry>) =>
     setDraft((d) => ({ ...d, holes: d.holes.map((h, i) => (i === index ? { ...h, ...patch } : h)) }));
 
@@ -307,6 +332,7 @@ export default function WolfScorecard({
             onBack={() => update({ phase: "play" })}
           />
         </section>
+        {broadcast.panel}
       </div>
     );
   }
@@ -433,16 +459,16 @@ export default function WolfScorecard({
           <button
             type="button"
             className="button button-secondary"
-            onClick={() => (i === 0 ? update({ phase: "setup" }) : update({ current: i - 1 }))}
+            onClick={() => (i === 0 ? update({ phase: "setup" }) : goTo({ current: i - 1 }))}
           >
             {i === 0 ? "Setup" : "← Prev"}
           </button>
           {i < course.holes.length - 1 ? (
-            <button type="button" className={`button ${styles.greenButton}`} onClick={() => update({ current: i + 1 })}>
+            <button type="button" className={`button ${styles.greenButton}`} onClick={() => goTo({ current: i + 1 })}>
               Next hole →
             </button>
           ) : (
-            <button type="button" className={`button ${styles.greenButton}`} onClick={() => update({ phase: "review" })}>
+            <button type="button" className={`button ${styles.greenButton}`} onClick={() => goTo({ phase: "review" })}>
               Finish round
             </button>
           )}
@@ -454,7 +480,7 @@ export default function WolfScorecard({
               type="button"
               key={h.number}
               className={`${styles.dot} ${isHoleComplete(holeInputs[idx]) ? styles.dotDone : ""} ${idx === i ? styles.dotCurrent : ""}`}
-              onClick={() => update({ current: idx })}
+              onClick={() => goTo({ current: idx })}
             >
               {h.number}
             </button>
@@ -466,7 +492,7 @@ export default function WolfScorecard({
         <h2>Points so far</h2>
         {leaderboardStrip}
         <p style={{ marginTop: 14, marginBottom: 0 }}>
-          <button type="button" className={styles.textButton} onClick={() => update({ phase: "review" })}>
+          <button type="button" className={styles.textButton} onClick={() => goTo({ phase: "review" })}>
             Review and post the round
           </button>
           {" · "}
@@ -481,6 +507,7 @@ export default function WolfScorecard({
           </button>
         </p>
       </section>
+      {broadcast.panel}
     </div>
   );
 }
