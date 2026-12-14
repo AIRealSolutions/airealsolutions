@@ -209,7 +209,7 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
   if (missing) {
     return (
       <section className={`${styles.page} ${styles.pageWide}`}>
-        <a className={styles.smallLink} href="/office/schedule">← Back to the schedule</a>
+        <BackLink />
         <div className={styles.card}><h2>That item is gone</h2><p className={styles.muted}>It may have been completed, deleted, or moved.</p></div>
       </section>
     );
@@ -217,10 +217,10 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
 
   return (
     <section className={`${styles.page} ${styles.pageWide}`}>
-      <a className={styles.smallLink} href="/office/schedule">← Back to the schedule</a>
+      <BackLink />
       <header className={`${styles.pageHeader} ${styles.headerRow}`}>
         <div>
-          <span className="product-tag">{KIND_LABEL[kind]}</span>
+          <span className="product-tag">{kind === "event" && id === "agenda" ? "Agenda item" : KIND_LABEL[kind]}</span>
           <h1 className={styles.itemTitle}>{task && <PriorityDot p={task.priority} />} {view?.title || "Loading…"}</h1>
           <p className={styles.itemMeta}>
             <span>{view?.when}</span>
@@ -265,6 +265,13 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
         </aside>
       </div>
     </section>
+  );
+}
+
+/** Back to wherever the item was opened from (Today, Calendar, Tasks…), or the Calendar. */
+function BackLink() {
+  return (
+    <a className={styles.smallLink} href="/office/schedule" onClick={(e) => { if (window.history.length > 1 && document.referrer.includes("/office")) { e.preventDefault(); window.history.back(); } }}>← Back</a>
   );
 }
 

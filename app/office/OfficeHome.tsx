@@ -7,7 +7,7 @@ import { TaskRow } from "./TaskRow";
 import { useBusinesses } from "./useBusinesses";
 import { api } from "../factory/connections/session";
 import {
-  endOfOfficeDay, officeRest, officePatch, officeRpc, officeToday, prettyDateTime, shiftDate,
+  endOfOfficeDay, eventHref, reminderHref, taskHref, officeRest, officePatch, officeRpc, officeToday, prettyDateTime, shiftDate,
   REMINDER_SELECT, TASK_SELECT, type DailyPlan, type Reminder, type Task,
 } from "./lib/client";
 
@@ -146,7 +146,7 @@ export default function OfficeHome() {
                     return (
                       <li key={i} className={t?.status === "done" ? styles.taskDone : undefined}>
                         <div>
-                          <strong>{g.title}</strong>
+                          <strong>{g.task_id ? <a className={styles.itemLink} href={taskHref(g.task_id)} title="Open with the agent, checklist and tools">{g.title}</a> : g.title}</strong>
                           <span className={styles.taskMeta}><BizTag business={bySlug.get(g.business_slug)} /><small className={styles.muted}>{g.reason}</small></span>
                         </div>
                         {t && (
@@ -171,7 +171,7 @@ export default function OfficeHome() {
                       <li key={i} className={`${styles[`agenda_${a.kind}`]} ${t?.status === "done" ? styles.taskDone : ""}`}>
                         <time>{a.start}<span>–{a.end}</span></time>
                         <div>
-                          <strong>{a.title}</strong>
+                          <strong><a className={styles.itemLink} href={a.task_id ? taskHref(a.task_id) : eventHref({ summary: a.title, day: today, start: a.start, end: a.end })} title="Open with the agent, checklist and tools">{a.title}</a></strong>
                           <span className={styles.taskMeta}>
                             <BizTag business={bySlug.get(a.business_slug)} />
                             {a.kind !== "task" && <small className={styles.muted}>{a.kind}</small>}
@@ -199,7 +199,7 @@ export default function OfficeHome() {
                 {reminders.map((r) => (
                   <li key={r.id} className={styles.reminderRow}>
                     <div>
-                      <strong>{r.title}</strong>
+                      <strong><a className={styles.itemLink} href={reminderHref(r.id)}>{r.title}</a></strong>
                       <span className={styles.taskMeta}>
                         <small className={new Date(r.remind_at) < new Date() ? styles.overdue : styles.muted}>{prettyDateTime(r.remind_at)}</small>
                         <BizTag business={r.business_id ? byId.get(r.business_id) : undefined} />
