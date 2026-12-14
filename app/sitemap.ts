@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
+import { PRODUCTS } from "./lib/products/catalog";
 import { INDUSTRIES, startPath } from "./lib/onboarding/industries";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ["", "/start", ...INDUSTRIES.map((d) => startPath(d.code)), "/services", "/products", "/about", "/contact", "/build", "/recycling", "/onboarding", "/factory", "/golf", "/golf/leaderboard"];
+  const routes = ["", "/start", ...INDUSTRIES.map((d) => startPath(d.code)), "/services", "/products", ...PRODUCTS.map((p) => `/${p.slug}`), "/about", "/contact", "/build", "/recycling", "/onboarding", "/factory", "/golf", "/golf/leaderboard"];
 
   return routes.map((route, index) => ({
     url: `https://airealsolutions.com${route}`,

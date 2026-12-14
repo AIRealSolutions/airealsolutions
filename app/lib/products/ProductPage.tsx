@@ -1,0 +1,113 @@
+import type { Metadata } from "next";
+import "./product-page.css";
+import DemoForm from "./DemoForm";
+import { getProduct, PRODUCTS, type ProductDef } from "./catalog";
+
+export function productMetadata(slug: string): Metadata {
+  const p = getProduct(slug);
+  const description = `${p.name}: ${p.category.toLowerCase()} by AI Real Solutions. ${p.headline} Request a free demo.`;
+  return {
+    title: `${p.name} | ${p.category}`,
+    description,
+    alternates: { canonical: `/${p.slug}` },
+    openGraph: { title: `${p.name} | ${p.category}`, description, url: `https://airealsolutions.com/${p.slug}`, siteName: "AI Real Solutions", type: "website" },
+  };
+}
+
+function jsonLd(p: ProductDef) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: p.name,
+    applicationCategory: "BusinessApplication",
+    applicationSubCategory: p.category,
+    operatingSystem: "Web",
+    description: p.intro,
+    url: `https://airealsolutions.com/${p.slug}`,
+    provider: { "@type": "Organization", name: "AI Real Solutions", url: "https://airealsolutions.com" },
+    audience: { "@type": "Audience", audienceType: p.audience.join(", ") },
+  };
+}
+
+export default function ProductPage({ slug }: { slug: string }) {
+  const p = getProduct(slug);
+  const external = p.liveUrl?.startsWith("http");
+  const others = PRODUCTS.filter((x) => x.slug !== p.slug);
+
+  return (
+    <main className="pp" style={{ "--pc": p.color } as React.CSSProperties}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(p)).replace(/</g, "\\u003c") }} />
+      <header className="site-header">
+        <a className="brand" href="/" aria-label="AI Real Solutions home"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span><span>Real Solutions</span></a>
+        <nav aria-label="Primary navigation">
+          <a href="/services">Services</a><a href="/products">Products</a><a href="/about">About</a><a href="/login">Login</a><a className="nav-cta" href="#demo">Request a Demo</a>
+        </nav>
+      </header>
+
+      <section className="pp-hero">
+        <div>
+          <p className="eyebrow">{p.category}{p.status && <span className="pp-badge">{p.status}</span>}</p>
+          <h1><span>{p.name}</span> {p.headline}</h1>
+          <p className="pp-intro">{p.intro}</p>
+          <div className="hero-actions">
+            <a className="button button-primary pp-primary" href="#demo">Request a free demo</a>
+            {p.liveUrl && <a className="button button-secondary" href={p.liveUrl} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined}>{p.liveLabel} →</a>}
+          </div>
+        </div>
+        <aside className="pp-for" aria-label="Who it is for">
+          <p className="panel-kicker">Built for</p>
+          <ul>{p.audience.map((a) => <li key={a}>{a}</li>)}</ul>
+          <a className="button button-light" href="#demo">Book a demo</a>
+        </aside>
+      </section>
+
+      <section className="section pp-section">
+        <div className="section-heading">
+          <p className="eyebrow">What {p.name} does</p>
+          <h2>Everything in one place.</h2>
+        </div>
+        <div className="pp-features">
+          {p.features.map((f) => <article key={f.title}><h3>{f.title}</h3><p>{f.text}</p></article>)}
+        </div>
+      </section>
+
+      <section className="section pp-section">
+        <div className="section-heading">
+          <p className="eyebrow">How a demo works</p>
+          <h2>See it working in 30 minutes.</h2>
+        </div>
+        <div className="pp-steps">
+          <div><span>1</span><strong>Request a demo</strong><p>Fill in the short form below. It takes a minute.</p></div>
+          <div><span>2</span><strong>Pick a time</strong><p>We reach out within one business day to schedule a video call.</p></div>
+          <div><span>3</span><strong>See it live</strong><p>We walk through {p.name} using examples from your organization.</p></div>
+        </div>
+      </section>
+
+      <section className="section contact-grid pp-demo" id="demo">
+        <article className="contact-card">
+          <p className="eyebrow">Your demo covers</p>
+          <h2>What you will see</h2>
+          <ul>{p.demo.map((d) => <li key={d}>{d}</li>)}</ul>
+          <p className="pp-note">Free, no obligation. Questions about pricing, setup and moving your existing records are welcome.</p>
+        </article>
+        <article className="contact-card contact-action-card">
+          <p className="eyebrow">Request a demo</p>
+          <h2>See {p.name} in action.</h2>
+          <DemoForm product={p.name} slug={p.slug} />
+        </article>
+      </section>
+
+      <section className="section pp-section">
+        <div className="section-heading"><p className="eyebrow">More from AI Real Solutions</p><h2>Other products</h2></div>
+        <div className="pp-others">
+          {others.map((o) => <a key={o.slug} href={`/${o.slug}`} style={{ "--pc": o.color } as React.CSSProperties}><strong>{o.name}</strong><small>{o.category}</small></a>)}
+        </div>
+      </section>
+
+      <section className="cta-section">
+        <div><p className="eyebrow">{p.name}</p><h2>Ready to see it?</h2><p>Book a free demo and we will show you how {p.name} fits your organization.</p></div>
+        <a className="button button-light" href="#demo">Request a demo</a>
+      </section>
+    </main>
+  );
+}
