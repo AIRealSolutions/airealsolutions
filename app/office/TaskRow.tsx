@@ -28,7 +28,7 @@ export function TaskRow({
       />
       <div className={styles.taskMain}>
         <span className={styles.taskTitle}>
-          <PriorityDot p={task.priority} /> {task.title}
+          <PriorityDot p={task.priority} /> <a href={`/office/schedule/task/${task.id}`} title="Open this task with its tools">{task.title}</a>
           {task.recurrence !== "none" && <small className={styles.muted} title="Repeats"> ↻ {task.recurrence}</small>}
         </span>
         <span className={styles.taskMeta}>
