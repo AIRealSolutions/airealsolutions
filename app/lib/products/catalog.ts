@@ -149,27 +149,6 @@ export const PRODUCTS: ProductDef[] = [
     color: "#c2410c",
   },
   {
-    slug: "hudhomesoftware",
-    name: "HUD Home Lead Engine",
-    category: "HUD Home Search & Referral Platform",
-    headline: "HUD home buyers find you, and every lead is followed up.",
-    intro:
-      "The HUD Home Lead Engine powers USAHUDHomes.com: nationwide HUD home search, state and city pages, property pages with an offer builder, and a referral CRM that routes buyers to partner brokers. Listing videos are created and published automatically to bring in more buyers.",
-    audience: ["Real estate brokers", "HUD-registered agents", "Buyer's agents", "Housing counselors"],
-    features: [
-      { title: "HUD home search", text: "Nationwide search with state and city landing pages that rank for HUD home searches." },
-      { title: "Property pages", text: "Each HUD home gets a detail page with an offer builder and price-cut projections." },
-      { title: "Referral CRM", text: "Leads are captured, tracked and routed to partner brokers, with referral agreements built in." },
-      { title: "Broker Finder", text: "Buyers find a local HUD-registered broker, and brokers receive qualified leads." },
-      { title: "Listing videos", text: "Videos for new listings are made and published to YouTube automatically for video search." },
-      { title: "Buyer education", text: "Guides and alerts teach buyers how HUD bidding works and keep them coming back." },
-    ],
-    demo: ["Searching HUD homes in your state", "The offer builder", "How a lead reaches a broker", "The listing video pipeline"],
-    liveUrl: "https://usahudhomes.com",
-    liveLabel: "Visit USAHUDHomes.com",
-    color: "#0369a1",
-  },
-  {
     slug: "realestatesoftware",
     name: "Broker Back Office",
     category: "Real Estate Brokerage CRM & Website",
