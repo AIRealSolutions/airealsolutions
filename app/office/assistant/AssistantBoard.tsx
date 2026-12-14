@@ -5,11 +5,12 @@ import styles from "../office.module.css";
 import { ErrorBox } from "../components";
 import { api } from "../../factory/connections/session";
 import { officeRest, prettyDateTime } from "../lib/client";
+import { LinkedText, Sources } from "../LinkedText";
 
 type Item =
   | { kind: "user"; id: string; text: string; at: string }
-  | { kind: "assistant"; id: string; text: string; at: string }
-  | { kind: "tool"; id: string; label: string; detail: string; ok: boolean };
+  | { kind: "assistant"; id: string; text: string; at: string; sources?: { url: string; title: string }[] }
+  | { kind: "tool"; id: string; label: string; detail: string; ok: boolean; url?: string };
 type Thread = { id: string; title: string; updated_at: string };
 type Action = { id: string; kind: "email" | "calendar_invite" | "sms"; summary: string; payload: Record<string, unknown>; result: string | null; created_at: string };
 type Settings = {
@@ -139,9 +140,9 @@ function Chat({ onActions, actionsVersion }: { onActions: () => void; actionsVer
           )}
           {items.map((it) =>
             it.kind === "tool" ? (
-              <div key={it.id} className={`${styles.chatTool} ${it.ok ? "" : styles.chatToolFailed}`}>{it.ok ? "✓" : "✕"} {it.label}{it.detail ? ` · ${it.detail}` : ""}</div>
+              <div key={it.id} className={`${styles.chatTool} ${it.ok ? "" : styles.chatToolFailed}`}>{it.ok ? "✓" : "✕"} {it.label}{it.url ? <> · <a href={it.url} target="_blank" rel="noopener noreferrer nofollow">{it.detail} ↗</a></> : it.detail ? ` · ${it.detail}` : ""}</div>
             ) : (
-              <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.text}</div>
+              <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.kind === "assistant" ? <><LinkedText text={it.text} /><Sources sources={it.sources || []} /></> : it.text}</div>
             ),
           )}
           {pending && <div className={styles.chatUser}>{pending}</div>}

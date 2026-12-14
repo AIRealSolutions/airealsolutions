@@ -6,6 +6,7 @@ import styles from "../../../office.module.css";
 import { BizTag, BusinessSelect, ErrorBox, PriorityDot } from "../../../components";
 import { useBusinesses } from "../../../useBusinesses";
 import { Approvals } from "../../../assistant/AssistantBoard";
+import { findLinks, LinkedText, Sources, type FoundLink } from "../../../LinkedText";
 import { api } from "../../../../factory/connections/session";
 import {
   officeDelete, officePatch, officeRest, officeRpc, officeToday, prettyDate, prettyDateTime, shiftDate,
@@ -17,9 +18,9 @@ type Block = { id: string; business_id: string | null; weekday: number; start_ti
 type CalEvent = { summary: string; day: string; start: string; end: string; location: string; htmlLink: string; allDay: boolean };
 type ChatItem =
   | { kind: "user"; id: string; text: string; at: string }
-  | { kind: "assistant"; id: string; text: string; at: string }
-  | { kind: "tool"; id: string; label: string; detail: string; ok: boolean };
-type Link = { label: string; href: string; hint?: string };
+  | { kind: "assistant"; id: string; text: string; at: string; sources?: FoundLink[] }
+  | { kind: "tool"; id: string; label: string; detail: string; ok: boolean; url?: string };
+type Link = { label: string; href: string; hint?: string; save?: boolean };
 type MiniTask = { id: string; title: string; status: string; due_on: string | null; priority: 1 | 2 | 3 };
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -167,6 +168,7 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
   const [missing, setMissing] = useState(false);
   const [actionsVersion, setActionsVersion] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
+  const [agentLinks, setAgentLinks] = useState<FoundLink[]>([]);
 
   const load = useCallback(async () => {
     setError("");
@@ -200,6 +202,7 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
     : event ? { title: event.summary, notes: "", business_id: null, day: event.day, location: event.location, when: `${longDay(event.day)}${event.allDay ? " · all day" : ` · ${twelve(event.start)}–${twelve(event.end)}`}` }
     : null;
   const business = view?.business_id ? byId.get(view.business_id) : undefined;
+  const notesLinks = useMemo(() => findLinks(view?.notes || ""), [view?.notes]);
 
   const context = !view ? "" : kind === "task" ? `This is about my task "${view.title}" (task ${id}). Start by reading it with get_task.`
     : kind === "reminder" ? `This is about my reminder "${view.title}" for ${view.when}${business ? `, business ${business.slug}` : ""} (reminder ${id}).${view.notes ? ` Its notes: ${view.notes.slice(0, 1500)}` : ""}`
@@ -254,12 +257,21 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
             />
           )}
           {task && <StepsAndDrafts task={task} />}
-          {view && <AgentPanel itemKey={`${kind}.${id}`} kind={kind} context={context} onDone={() => { setActionsVersion((v) => v + 1); reload(); }} />}
+          {view && <AgentPanel itemKey={`${kind}.${id}`} kind={kind} context={context} onLinks={setAgentLinks} onDone={() => { setActionsVersion((v) => v + 1); reload(); }} />}
         </div>
 
         <aside className={styles.stack}>
           <FocusTimer canLog={Boolean(task || reminder)} onLog={(mins) => run(() => officePatch(task ? "office_tasks" : "office_reminders", `id=eq.${id}`, { notes: `${(view?.notes || "").trimEnd()}\n${`Focused ${mins}m on ${officeToday()}`}`.trim() }), `Logged ${mins} minutes.`)} />
-          {view && <LinksCard groups={smartLinks(view.title, view.notes, view.location, business, kind, view.day)} />}
+          {view && (
+            <LinksCard
+              groups={[
+                ...(agentLinks.length ? [{ group: "Suggested by the agent", links: agentLinks.map((l) => ({ label: l.title, href: l.url, hint: l.url.startsWith("http") ? shortHost(l.url) : undefined, save: Boolean(task || reminder) && !view.notes.includes(l.url) })) }] : []),
+                ...(notesLinks.length ? [{ group: "Saved in your notes", links: notesLinks.map((l) => ({ label: l.title, href: l.url })) }] : []),
+                ...smartLinks(view.title, view.notes, view.location, business, kind, view.day),
+              ]}
+              onSave={(l) => run(() => officePatch(task ? "office_tasks" : "office_reminders", `id=eq.${id}`, { notes: `${view.notes.trimEnd()}${view.notes.trim() ? "\n" : ""}Link: [${l.label.replace(/[[\]]/g, "")}](${l.href})` }), "Link saved to the notes.")}
+            />
+          )}
           {view && business && <RelatedTasks business={business} exclude={kind === "task" ? id : ""} />}
           <Approvals version={actionsVersion} />
         </aside>
@@ -397,7 +409,7 @@ function Checklist({ notes, onSave }: { notes: string; onSave: (notes: string) =
       <ul className={styles.checklist}>
         {items.map((it) => (
           <li key={it.line} className={it.done ? styles.taskDone : ""}>
-            <label><input type="checkbox" checked={it.done} onChange={() => toggle(it)} /> <span>{it.text}</span></label>
+            <label><input type="checkbox" checked={it.done} onChange={() => toggle(it)} /> <span><LinkedText text={it.text} /></span></label>
             <button type="button" className={styles.iconButton} aria-label={`Remove ${it.text}`} onClick={() => remove(it)}>✕</button>
           </li>
         ))}
@@ -467,7 +479,9 @@ function RelatedTasks({ business, exclude }: { business: Business; exclude: stri
 
 // ---- links ---------------------------------------------------------------------------------------------------
 
-function LinksCard({ groups }: { groups: { group: string; links: Link[] }[] }) {
+const shortHost = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
+
+function LinksCard({ groups, onSave }: { groups: { group: string; links: Link[] }[]; onSave: (l: Link) => void }) {
   return (
     <div className={styles.card}>
       <h2>Tools &amp; links</h2>
@@ -481,6 +495,7 @@ function LinksCard({ groups }: { groups: { group: string; links: Link[] }[] }) {
                 <li key={l.href + l.label}>
                   <a href={l.href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{l.label}{external ? " ↗" : ""}</a>
                   {l.hint && <small className={styles.muted}>{l.hint}</small>}
+                  {l.save && <button type="button" className={styles.linkButton} style={{ justifySelf: "start", fontSize: ".78rem" }} onClick={() => onSave(l)}>📌 Save to notes</button>}
                 </li>
               );
             })}
@@ -541,7 +556,7 @@ function FocusTimer({ canLog, onLog }: { canLog: boolean; onLog: (mins: number) 
 
 // ---- agent -----------------------------------------------------------------------------------------------------
 
-function AgentPanel({ itemKey, kind, context, onDone }: { itemKey: string; kind: ItemKind; context: string; onDone: () => void }) {
+function AgentPanel({ itemKey, kind, context, onDone, onLinks }: { itemKey: string; kind: ItemKind; context: string; onDone: () => void; onLinks: (links: FoundLink[]) => void }) {
   const storeKey = `office.itemThread.${itemKey}`;
   const [threadId, setThreadId] = useState("");
   const [items, setItems] = useState<ChatItem[]>([]);
@@ -565,6 +580,15 @@ function AgentPanel({ itemKey, kind, context, onDone }: { itemKey: string; kind:
   }, []);
   useEffect(() => { void load(threadId); }, [load, threadId]);
   useEffect(() => { const el = logRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [items, pending]);
+  // Every place the agent pointed to (links in its answers, pages it cited or read), newest first, for the links card.
+  useEffect(() => {
+    const seen = new Map<string, string>();
+    for (const it of [...items].reverse()) {
+      const found = it.kind === "assistant" ? [...findLinks(it.text), ...(it.sources || [])] : it.kind === "tool" && it.url ? [{ url: it.url, title: shortHost(it.url) }] : [];
+      for (const l of found) if (!seen.has(l.url)) seen.set(l.url, l.title);
+    }
+    onLinks([...seen].slice(0, 20).map(([url, title]) => ({ url, title })));
+  }, [items, onLinks]);
 
   async function send(text: string) {
     const ask = text.trim();
@@ -604,8 +628,8 @@ function AgentPanel({ itemKey, kind, context, onDone }: { itemKey: string; kind:
       {(items.length > 0 || pending) && (
         <div ref={logRef} className={styles.chatLog} aria-live="polite">
           {items.map((it) => it.kind === "tool"
-            ? <div key={it.id} className={`${styles.chatTool} ${it.ok ? "" : styles.chatToolFailed}`}>{it.ok ? "✓" : "✕"} {it.label}{it.detail ? ` · ${it.detail}` : ""}</div>
-            : <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.kind === "user" ? strip(it.text) : it.text}</div>)}
+            ? <div key={it.id} className={`${styles.chatTool} ${it.ok ? "" : styles.chatToolFailed}`}>{it.ok ? "✓" : "✕"} {it.label}{it.url ? <> · <a href={it.url} target="_blank" rel="noopener noreferrer nofollow">{it.detail} ↗</a></> : it.detail ? ` · ${it.detail}` : ""}</div>
+            : <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.kind === "user" ? strip(it.text) : <><LinkedText text={it.text} /><Sources sources={it.sources || []} /></>}</div>)}
           {pending && <div className={styles.chatUser}>{pending}</div>}
           {busy && <div className={styles.chatTool}>Working… (research can take a minute)</div>}
           {note && <div className={styles.note}>{note}</div>}
