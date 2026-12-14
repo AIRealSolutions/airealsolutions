@@ -5,6 +5,11 @@ const MOVED = ["real-estate", "financial-advising", "health-care", "home-repair"
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // The Office's SQL library reads the repository's docs/*.sql at run time.
+  outputFileTracingIncludes: {
+    "/api/office/sql-docs": ["./docs/*.sql"],
+    "/api/office/assistant/chat": ["./docs/*.sql"],
+  },
   async redirects() {
     return MOVED.map((slug) => ({ source: `/onboarding/${slug}`, destination: `/start/${slug}`, permanent: true }));
   },

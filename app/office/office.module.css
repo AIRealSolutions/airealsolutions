@@ -504,3 +504,18 @@ a.feedTitle:hover{color:var(--brand);text-decoration:underline}
 a.allDay{display:block}
 .entryLink:hover span,.weekDue a:hover,a.allDay:hover{text-decoration:underline}
 @media(max-width:980px){.itemLayout{grid-template-columns:1fr}}
+/* SQL blocks: copy and open in the right database */
+.sqlBlock{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);white-space:normal}
+.sqlHead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sqlRisk{background:#fde2e2;color:#8a1c1c;border-radius:99px;padding:2px 10px;font-size:.75rem;font-weight:800}
+.sqlCode{margin:0;padding:12px;background:#0f1b2d;color:#e6edf7;border-radius:10px;overflow:auto;max-height:420px;font:.8rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;cursor:text}
+.sqlActions{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.sqlActions :global(.button){padding:8px 14px;font-size:.85rem}
+.sqlTarget{display:grid;gap:2px;font-size:.78rem;font-weight:700;flex:1;min-width:200px}
+.sqlTarget select{font:inherit;font-weight:400;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.sqlMsg{color:var(--accent);font-weight:700}
+.sqlChip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:#f6f8fb;color:var(--brand);border-radius:99px;padding:2px 10px;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;margin:2px 0}
+.sqlList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.sqlList li{display:grid;gap:2px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.sqlFilter{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit}
+.chatBot .sqlBlock{max-width:100%}

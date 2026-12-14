@@ -5,7 +5,8 @@ import styles from "../office.module.css";
 import { ErrorBox } from "../components";
 import { api } from "../../factory/connections/session";
 import { officeRest, prettyDateTime } from "../lib/client";
-import { LinkedText, Sources } from "../LinkedText";
+import { Sources } from "../LinkedText";
+import { RichText } from "../SqlTools";
 
 type Item =
   | { kind: "user"; id: string; text: string; at: string }
@@ -142,7 +143,7 @@ function Chat({ onActions, actionsVersion }: { onActions: () => void; actionsVer
             it.kind === "tool" ? (
               <div key={it.id} className={`${styles.chatTool} ${it.ok ? "" : styles.chatToolFailed}`}>{it.ok ? "✓" : "✕"} {it.label}{it.url ? <> · <a href={it.url} target="_blank" rel="noopener noreferrer nofollow">{it.detail} ↗</a></> : it.detail ? ` · ${it.detail}` : ""}</div>
             ) : (
-              <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.kind === "assistant" ? <><LinkedText text={it.text} /><Sources sources={it.sources || []} /></> : it.text}</div>
+              <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.kind === "assistant" ? <><RichText text={it.text} /><Sources sources={it.sources || []} /></> : it.text}</div>
             ),
           )}
           {pending && <div className={styles.chatUser}>{pending}</div>}

@@ -7,6 +7,7 @@ import { BizTag, BusinessSelect, ErrorBox, PriorityDot } from "../../../componen
 import { useBusinesses } from "../../../useBusinesses";
 import { Approvals } from "../../../assistant/AssistantBoard";
 import { findLinks, LinkedText, Sources, type FoundLink } from "../../../LinkedText";
+import { findSql, PLATFORM_DB, RichText, SqlBlock, SqlLibrary, SqlRef, type DbTarget } from "../../../SqlTools";
 import { api } from "../../../../factory/connections/session";
 import {
   officeDelete, officePatch, officeRest, officeRpc, officeToday, prettyDate, prettyDateTime, shiftDate,
@@ -282,6 +283,13 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
     : null;
   const business = view?.business_id ? byId.get(view.business_id) : undefined;
   const infra = useInfra(business);
+  // Where SQL for this item can go: the platform database, and the business's own database when it has one.
+  const dbTargets = useMemo<DbTarget[]>(() => [
+    PLATFORM_DB,
+    ...(infra?.supabaseRef && infra.supabaseRef !== PLATFORM_DB.ref && business ? [{ label: `${business.name} database`, ref: infra.supabaseRef, keys: [business.slug, business.name, infra.supabaseRef] }] : []),
+  ], [infra?.supabaseRef, business]);
+  const notesSql = useMemo(() => findSql(view?.notes || ""), [view?.notes]);
+  const notesSqlRefs = useMemo(() => [...new Set([...(view?.notes || "").matchAll(/\bdocs\/([\w.-]+\.sql)\b/g)].map((m) => m[1]))], [view?.notes]);
   const notesLinks = useMemo(() => findLinks(view?.notes || ""), [view?.notes]);
 
   const context = !view ? "" : kind === "task" ? `This is about my task "${view.title}" (task ${id}). Start by reading it with get_task.`
@@ -337,7 +345,16 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
             />
           )}
           {task && <StepsAndDrafts task={task} />}
-          {view && <AgentPanel itemKey={`${kind}.${id}`} kind={kind} context={context} onLinks={setAgentLinks} onDone={() => { setActionsVersion((v) => v + 1); reload(); }} />}
+          {view && <AgentPanel itemKey={`${kind}.${id}`} kind={kind} context={context} targets={dbTargets} onLinks={setAgentLinks} onDone={() => { setActionsVersion((v) => v + 1); reload(); }} />}
+          {(notesSql.length > 0 || notesSqlRefs.length > 0) && (
+            <div className={styles.card}>
+              <h2>SQL for this item</h2>
+              <p className={styles.muted}>From the notes. Check the database, then Copy or Open in SQL editor.</p>
+              {notesSql.map((q, i) => <SqlBlock key={i} sql={q} title={`SQL ${i + 1}`} targets={dbTargets} />)}
+              {notesSqlRefs.map((f) => <div key={f}><SqlRef file={f} targets={dbTargets} /></div>)}
+            </div>
+          )}
+          {view && <SqlLibrary targets={dbTargets} suggest={`${view.title} ${business?.slug || ""}`} />}
         </div>
 
         <aside className={styles.stack}>
@@ -637,7 +654,7 @@ function FocusTimer({ canLog, onLog }: { canLog: boolean; onLog: (mins: number) 
 
 // ---- agent -----------------------------------------------------------------------------------------------------
 
-function AgentPanel({ itemKey, kind, context, onDone, onLinks }: { itemKey: string; kind: ItemKind; context: string; onDone: () => void; onLinks: (links: FoundLink[]) => void }) {
+function AgentPanel({ itemKey, kind, context, targets, onDone, onLinks }: { itemKey: string; kind: ItemKind; context: string; targets: DbTarget[]; onDone: () => void; onLinks: (links: FoundLink[]) => void }) {
   const storeKey = `office.itemThread.${itemKey}`;
   const [threadId, setThreadId] = useState("");
   const [items, setItems] = useState<ChatItem[]>([]);
@@ -710,7 +727,7 @@ function AgentPanel({ itemKey, kind, context, onDone, onLinks }: { itemKey: stri
         <div ref={logRef} className={styles.chatLog} aria-live="polite">
           {items.map((it) => it.kind === "tool"
             ? <div key={it.id} className={`${styles.chatTool} ${it.ok ? "" : styles.chatToolFailed}`}>{it.ok ? "✓" : "✕"} {it.label}{it.url ? <> · <a href={it.url} target="_blank" rel="noopener noreferrer nofollow">{it.detail} ↗</a></> : it.detail ? ` · ${it.detail}` : ""}</div>
-            : <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.kind === "user" ? strip(it.text) : <><LinkedText text={it.text} /><Sources sources={it.sources || []} /></>}</div>)}
+            : <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.kind === "user" ? strip(it.text) : <><RichText text={it.text} targets={targets} /><Sources sources={it.sources || []} /></>}</div>)}
           {pending && <div className={styles.chatUser}>{pending}</div>}
           {busy && <div className={styles.chatTool}>Working… (research can take a minute)</div>}
           {note && <div className={styles.note}>{note}</div>}
