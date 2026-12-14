@@ -7,7 +7,7 @@ import { useBusinesses } from "../useBusinesses";
 import { api } from "../../factory/connections/session";
 import {
   officeDelete, officeInsert, officeRest, officeToday, prettyDateTime, shiftDate,
-  RECURRENCES, REMINDER_SELECT, TASK_SELECT, OFFICE_TZ, type Reminder, type Task,
+  eventHref, RECURRENCES, REMINDER_SELECT, TASK_SELECT, OFFICE_TZ, type Reminder, type Task,
 } from "../lib/client";
 
 type CalEvent = { id: string; day: string; summary: string; allDay: boolean; start: string; end: string; htmlLink: string; location: string | null };
@@ -19,8 +19,6 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const isoDow = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
 const monday = (date: string) => shiftDate(date, 1 - isoDow(date));
 const hhmm = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: OFFICE_TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
-/** The page that opens one schedule item with its tools. Calendar events carry their details in the link. */
-const eventHref = (e: CalEvent) => `/office/schedule/event/${encodeURIComponent(e.id)}?${new URLSearchParams({ s: e.summary, d: e.day, st: e.start, en: e.end, loc: e.location || "", link: e.htmlLink })}`;
 const twelve = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "a" : "p"}`; };
 
 export default function ScheduleBoard() {

@@ -7,13 +7,13 @@ import { BizTag } from "./components";
 import { useBusinesses } from "./useBusinesses";
 import { useOfficeRole } from "./useOfficeRole";
 import { api } from "../factory/connections/session";
-import { endOfOfficeDay, officeRest, officeToday, prettyDateTime, shiftDate, type Reminder, type Task, REMINDER_SELECT, TASK_SELECT } from "./lib/client";
+import { endOfOfficeDay, eventHref, reminderHref, taskHref, officeRest, officeToday, prettyDateTime, shiftDate, type Reminder, type Task, REMINDER_SELECT, TASK_SELECT } from "./lib/client";
 
 type Account = { user_id: string; email: string; created_at: string; last_sign_in_at: string | null; credits: number; account_status: string };
 type Project = { id: string; slug: string; name: string; stage: string; progress: number | null; project_type: string | null; updated_at: string };
 type Build = { id: string; business_name: string; industry: string; status: string; current_step: number; last_active_at: string; project_slug: string | null };
 type Member = { email: string; name: string | null; role: string; active: boolean; last_seen_at: string | null };
-type CalEvent = { id: string; day: string; summary: string; allDay: boolean; start: string; end: string; htmlLink: string };
+type CalEvent = { id: string; day: string; summary: string; allDay: boolean; start: string; end: string; htmlLink: string; location?: string | null };
 type OfficeRun = { ok: boolean; cost_usd: number; created_at: string };
 type FactoryRun = { status: string; created_at: string; credits_charged: number | null };
 type Site = { id: string; name: string; website: string | null; status: string };
@@ -190,7 +190,7 @@ export default function OfficeDashboard() {
           {d.events && d.events.length ? (
             <ul className={styles.plainList}>
               {d.events.map((e) => (
-                <li key={e.id}><span>{e.allDay ? "All day" : `${e.start}–${e.end}`} · <a href={e.htmlLink} target="_blank" rel="noreferrer">{e.summary}</a></span></li>
+                <li key={e.id}><span>{e.allDay ? "All day" : `${e.start}–${e.end}`} · <a href={eventHref(e)}>{e.summary}</a></span></li>
               ))}
             </ul>
           ) : <p>{d.calNote || "Nothing on the calendar today."}</p>}
@@ -198,7 +198,7 @@ export default function OfficeDashboard() {
           {d.tasks && d.tasks.length ? (
             <ul className={styles.plainList}>
               {d.tasks.slice(0, 6).map((t) => (
-                <li key={t.id}><span>{t.title} {t.business_id && <BizTag business={byId.get(t.business_id)} />}</span><small>{t.due_on && t.due_on < today ? `overdue since ${t.due_on}` : "due today"}</small></li>
+                <li key={t.id}><span><a href={taskHref(t.id)}>{t.title}</a> {t.business_id && <BizTag business={byId.get(t.business_id)} />}</span><small>{t.due_on && t.due_on < today ? `overdue since ${t.due_on}` : "due today"}</small></li>
               ))}
             </ul>
           ) : <p>{d.tasks ? "No tasks due." : "Tasks unavailable."}</p>}
@@ -206,7 +206,7 @@ export default function OfficeDashboard() {
             <>
               <strong>Reminders</strong>
               <ul className={styles.plainList}>
-                {d.reminders.slice(0, 5).map((r) => <li key={r.id}><span>{r.title}</span><small>{prettyDateTime(r.remind_at)}</small></li>)}
+                {d.reminders.slice(0, 5).map((r) => <li key={r.id}><span><a href={reminderHref(r.id)}>{r.title}</a></span><small>{prettyDateTime(r.remind_at)}</small></li>)}
               </ul>
             </>
           )}

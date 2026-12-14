@@ -139,6 +139,15 @@ export async function officeRpc<T>(fn: string, args: object): Promise<T> {
 // ---- dates (the Office works in America/New_York) -----------------------------------
 
 export const OFFICE_TZ = "America/New_York";
+
+/** The page that opens one schedule item with its agent, checklist, timer and links. */
+export const taskHref = (id: string) => `/office/schedule/task/${id}`;
+export const reminderHref = (id: string) => `/office/schedule/reminder/${id}`;
+/** Calendar events (and agenda slots that aren't tasks) carry their details in the link. */
+export function eventHref(e: { id?: string; summary: string; day: string; start?: string; end?: string; location?: string | null; htmlLink?: string }): string {
+  const p = new URLSearchParams({ s: e.summary, d: e.day, st: e.start || "", en: e.end || "", loc: e.location || "", link: e.htmlLink || "" });
+  return `/office/schedule/event/${encodeURIComponent(e.id || "agenda")}?${p}`;
+}
 export function officeToday(at: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: OFFICE_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
