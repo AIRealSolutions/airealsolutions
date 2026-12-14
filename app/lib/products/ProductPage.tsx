@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import "./product-page.css";
 import DemoForm from "./DemoForm";
-import { getProduct, PRODUCTS, type ProductDef } from "./catalog";
+import { AGENT_PRODUCTS, getProduct, SOFTWARE_PRODUCTS, type ProductDef } from "./catalog";
 
 export function productMetadata(slug: string): Metadata {
   const p = getProduct(slug);
-  const description = `${p.name}: ${p.category.toLowerCase()} by AI Real Solutions. ${p.headline} Request a free demo.`;
+  const description = `${p.name} by AI Real Solutions. ${p.headline} Request a free demo.`;
   return {
-    title: `${p.name} | ${p.category}`,
+    title: p.agentName ? p.name : `${p.name} | ${p.category}`,
     description,
     alternates: { canonical: `/${p.slug}` },
-    openGraph: { title: `${p.name} | ${p.category}`, description, url: `https://airealsolutions.com/${p.slug}`, siteName: "AI Real Solutions", type: "website" },
+    openGraph: { title: `${p.name} | ${p.category}`, description, url: `https://airealsolutions.com/${p.slug}`, siteName: "AI Real Solutions", type: "website", images: [{ url: p.image, width: 1200, height: 900, alt: p.name }] },
   };
 }
 
@@ -24,6 +24,7 @@ function jsonLd(p: ProductDef) {
     operatingSystem: "Web",
     description: p.intro,
     url: `https://airealsolutions.com/${p.slug}`,
+    image: `https://airealsolutions.com${p.image}`,
     provider: { "@type": "Organization", name: "AI Real Solutions", url: "https://airealsolutions.com" },
     audience: { "@type": "Audience", audienceType: p.audience.join(", ") },
   };
@@ -32,7 +33,11 @@ function jsonLd(p: ProductDef) {
 export default function ProductPage({ slug }: { slug: string }) {
   const p = getProduct(slug);
   const external = p.liveUrl?.startsWith("http");
-  const others = PRODUCTS.filter((x) => x.slug !== p.slug);
+  const groups = [
+    { title: "AI agents", items: AGENT_PRODUCTS.filter((x) => x.slug !== p.slug) },
+    { title: "Software", items: SOFTWARE_PRODUCTS.filter((x) => x.slug !== p.slug) },
+  ];
+  if (p.group === "software") groups.reverse();
 
   return (
     <main className="pp" style={{ "--pc": p.color } as React.CSSProperties}>
@@ -47,7 +52,7 @@ export default function ProductPage({ slug }: { slug: string }) {
       <section className="pp-hero">
         <div>
           <p className="eyebrow">{p.category}{p.status && <span className="pp-badge">{p.status}</span>}</p>
-          <h1><span>{p.name}</span> {p.headline}</h1>
+          <h1><span>{p.agentName ?? p.name}</span> {p.headline}</h1>
           <p className="pp-intro">{p.intro}</p>
           <div className="hero-actions">
             <a className="button button-primary pp-primary" href="#demo">Request a free demo</a>
@@ -55,6 +60,12 @@ export default function ProductPage({ slug }: { slug: string }) {
           </div>
         </div>
         <aside className="pp-for" aria-label="Who it is for">
+          {p.agentName && (
+            <div className="pp-agent">
+              <span className="pp-face" aria-hidden>{p.portrait ? <img src={p.portrait} alt="" width={96} height={96} /> : p.icon}</span>
+              <div><strong>{p.agentName}</strong><small>{p.category}</small>{p.price && <em>{p.price}</em>}</div>
+            </div>
+          )}
           <p className="panel-kicker">Built for</p>
           <ul>{p.audience.map((a) => <li key={a}>{a}</li>)}</ul>
           <a className="button button-light" href="#demo">Book a demo</a>
@@ -63,8 +74,8 @@ export default function ProductPage({ slug }: { slug: string }) {
 
       <section className="section pp-section">
         <div className="section-heading">
-          <p className="eyebrow">What {p.name} does</p>
-          <h2>Everything in one place.</h2>
+          <p className="eyebrow">{p.agentName ? `What ${p.agentName} sets up for you` : `What ${p.name} does`}</p>
+          <h2>{p.agentName ? "Your whole business, one system." : "Everything in one place."}</h2>
         </div>
         <div className="pp-features">
           {p.features.map((f) => <article key={f.title}><h3>{f.title}</h3><p>{f.text}</p></article>)}
@@ -79,7 +90,7 @@ export default function ProductPage({ slug }: { slug: string }) {
         <div className="pp-steps">
           <div><span>1</span><strong>Request a demo</strong><p>Fill in the short form below. It takes a minute.</p></div>
           <div><span>2</span><strong>Pick a time</strong><p>We reach out within one business day to schedule a video call.</p></div>
-          <div><span>3</span><strong>See it live</strong><p>We walk through {p.name} using examples from your organization.</p></div>
+          <div><span>3</span><strong>See it live</strong><p>We walk through {p.agentName ?? p.name} using examples from your {p.agentName ? "business" : "organization"}.</p></div>
         </div>
       </section>
 
@@ -87,8 +98,9 @@ export default function ProductPage({ slug }: { slug: string }) {
         <article className="contact-card">
           <p className="eyebrow">Your demo covers</p>
           <h2>What you will see</h2>
+          {p.agentName && <p>{p.agentName} shows you how the agent handles:</p>}
           <ul>{p.demo.map((d) => <li key={d}>{d}</li>)}</ul>
-          <p className="pp-note">Free, no obligation. Questions about pricing, setup and moving your existing records are welcome.</p>
+          <p className="pp-note">{p.agentName ? `${p.agentName} also builds you a free preview of your site and portal before anything is billed. ` : ""}Free, no obligation. Questions about pricing, setup and moving your existing records are welcome.</p>
         </article>
         <article className="contact-card contact-action-card">
           <p className="eyebrow">Request a demo</p>
@@ -99,9 +111,14 @@ export default function ProductPage({ slug }: { slug: string }) {
 
       <section className="section pp-section">
         <div className="section-heading"><p className="eyebrow">More from AI Real Solutions</p><h2>Other products</h2></div>
-        <div className="pp-others">
-          {others.map((o) => <a key={o.slug} href={`/${o.slug}`} style={{ "--pc": o.color } as React.CSSProperties}><strong>{o.name}</strong><small>{o.category}</small></a>)}
-        </div>
+        {groups.map((g) => (
+          <div key={g.title} className="pp-group">
+            <h3>{g.title}</h3>
+            <div className="pp-others">
+              {g.items.map((o) => <a key={o.slug} href={`/${o.slug}`} style={{ "--pc": o.color } as React.CSSProperties}><strong>{o.name}</strong><small>{o.category}</small></a>)}
+            </div>
+          </div>
+        ))}
       </section>
 
       <section className="cta-section">
