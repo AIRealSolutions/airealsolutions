@@ -5,6 +5,7 @@ import styles from "../office.module.css";
 import { BizTag, BusinessSelect, ErrorBox } from "../components";
 import { useBusinesses } from "../useBusinesses";
 import { api } from "../../factory/connections/session";
+import { findSql, SqlBlock, SqlRef } from "../SqlTools";
 import { officeDelete, officeInsert, officePatch, officeRest, type Note } from "../lib/client";
 
 const NOTE_SELECT = "id,business_id,title,body,pinned,updated_at";
@@ -152,6 +153,21 @@ function NoteEditor({ note, businesses, onSaved, onDeleted, onError }: {
         <button type="button" className="button button-secondary" disabled={!!busy || (!body.trim() && !title.trim())} onClick={() => void toTasks()}>{busy === "tasks" ? "Reading…" : "Turn into tasks (AI)"}</button>
         <button type="button" className="button button-primary" disabled={!!busy || !dirty} onClick={() => void save()}>{busy === "save" ? "Saving…" : "Save"}</button>
       </div>
+      <NoteSql body={body} />
     </article>
+  );
+}
+
+/** SQL in a note (```sql blocks and docs/*.sql references), ready to copy or open in the database. */
+function NoteSql({ body }: { body: string }) {
+  const blocks = findSql(body);
+  const refs = [...new Set([...body.matchAll(/\bdocs\/([\w.-]+\.sql)\b/g)].map((m) => m[1]))];
+  if (!blocks.length && !refs.length) return null;
+  return (
+    <div>
+      <strong>SQL in this note</strong>
+      {blocks.map((q, i) => <SqlBlock key={i} sql={q} title={`SQL ${i + 1}`} />)}
+      {refs.map((f) => <div key={f}><SqlRef file={f} /></div>)}
+    </div>
   );
 }

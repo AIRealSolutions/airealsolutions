@@ -6,10 +6,12 @@ import styles from "../../../office.module.css";
 import { BizTag, BusinessSelect, ErrorBox, PriorityDot } from "../../../components";
 import { useBusinesses } from "../../../useBusinesses";
 import { Approvals } from "../../../assistant/AssistantBoard";
+import { findLinks, LinkedText, Sources, type FoundLink } from "../../../LinkedText";
+import { findSql, PLATFORM_DB, RichText, SqlBlock, SqlLibrary, SqlRef, type DbTarget } from "../../../SqlTools";
 import { api } from "../../../../factory/connections/session";
 import {
   officeDelete, officePatch, officeRest, officeRpc, officeToday, prettyDate, prettyDateTime, shiftDate,
-  OFFICE_TZ, RECURRENCES, REMINDER_SELECT, TASK_SELECT, type Business, type Recurrence, type Reminder, type Task,
+  OFFICE_TZ, RECURRENCES, SUPABASE_URL, REMINDER_SELECT, TASK_SELECT, type Business, type Recurrence, type Reminder, type Task,
 } from "../../../lib/client";
 
 export type ItemKind = "task" | "reminder" | "block" | "event";
@@ -17,9 +19,9 @@ type Block = { id: string; business_id: string | null; weekday: number; start_ti
 type CalEvent = { summary: string; day: string; start: string; end: string; location: string; htmlLink: string; allDay: boolean };
 type ChatItem =
   | { kind: "user"; id: string; text: string; at: string }
-  | { kind: "assistant"; id: string; text: string; at: string }
-  | { kind: "tool"; id: string; label: string; detail: string; ok: boolean };
-type Link = { label: string; href: string; hint?: string };
+  | { kind: "assistant"; id: string; text: string; at: string; sources?: FoundLink[] }
+  | { kind: "tool"; id: string; label: string; detail: string; ok: boolean; url?: string };
+type Link = { label: string; href: string; hint?: string; save?: boolean };
 type MiniTask = { id: string; title: string; status: string; due_on: string | null; priority: 1 | 2 | 3 };
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -118,6 +120,85 @@ function smartLinks(title: string, notes: string, location: string, business: Bu
   return groups;
 }
 
+// ---- build & deploy: GitHub, Supabase and Vercel, always shown ---------------------------------------------------
+
+type Infra = { repo: string | null; supabaseRef: string | null; vercelProject: string | null; vercelUrl: string | null; lastDeploy: string | null; lastDeployState: string | null };
+const OFFICE_REPO = "AIRealSolutions/airealsolutions";
+const OFFICE_SUPABASE_REF = SUPABASE_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1] || "xqdsmbyealtammgmpsqe";
+const repoOf = (v: string | null | undefined) => {
+  const m = (v || "").trim().match(/^(?:https?:\/\/github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i);
+  return m ? m[1] : null;
+};
+const https = (u: string | null) => (!u ? null : u.startsWith("http") ? u : `https://${u}`);
+
+/** The business's repository, database and Vercel project, from its own settings and its Factory project. */
+function useInfra(business: Business | undefined): Infra | null {
+  const [infra, setInfra] = useState<Infra | null>(null);
+  useEffect(() => {
+    if (!business) { setInfra(null); return; }
+    let live = true;
+    (async () => {
+      const biz = (await officeRest<{ repo?: string | null }[]>(`office_businesses?id=eq.${business.id}&select=repo&limit=1`).catch(() => []))[0];
+      type Row = { github_repo: string | null; supabase_ref: string | null; vercel_project_name: string | null; vercel_url: string | null; last_deployment_url: string | null; last_deployment_state: string | null };
+      const [fpi, fp] = business.factory_project_id ? await Promise.all([
+        officeRest<Row[]>(`factory_project_infrastructure?project_id=eq.${business.factory_project_id}&select=github_repo,supabase_ref,vercel_project_name,vercel_url,last_deployment_url,last_deployment_state`).catch(() => [] as Row[]),
+        officeRest<{ repository_url: string | null }[]>(`factory_projects?id=eq.${business.factory_project_id}&select=repository_url`).catch(() => []),
+      ]) : [[] as Row[], [] as { repository_url: string | null }[]];
+      const i = fpi[0];
+      if (live) setInfra({
+        repo: repoOf(biz?.repo) || repoOf(i?.github_repo) || repoOf(fp[0]?.repository_url),
+        supabaseRef: i?.supabase_ref || null, vercelProject: i?.vercel_project_name || null,
+        vercelUrl: https(i?.vercel_url || null), lastDeploy: https(i?.last_deployment_url || null), lastDeployState: i?.last_deployment_state || null,
+      });
+    })();
+    return () => { live = false; };
+  }, [business]);
+  return infra;
+}
+
+function devLinks(title: string, notes: string, business: Business | undefined, infra: Infra | null): { group: string; links: Link[] }[] {
+  const own = infra?.repo || null;
+  const repo = own || OFFICE_REPO;
+  const repoName = own ? repo : `${repo} (Office platform)`;
+  const issueBody = `${notes ? `${notes.slice(0, 1500)}\n\n` : ""}From the Office schedule${business ? ` · ${business.name}` : ""}.`;
+  const words = title.replace(/[^\w\s-]/g, " ").split(/\s+/).filter((w) => w.length > 3).slice(0, 4).join(" ");
+  const github: Link[] = [
+    { label: `Repo: ${repoName}`, href: `https://github.com/${repo}`, hint: own ? `${business?.name}'s code` : business ? `No repo set for ${business.name} — add one on Incubator → Repo sync` : undefined },
+    { label: "New issue for this item", href: `https://github.com/${repo}/issues/new?${new URLSearchParams({ title: title.slice(0, 200), body: issueBody })}`, hint: "Pre-filled with the title and notes" },
+    { label: "Issues", href: `https://github.com/${repo}/issues` },
+    { label: "Pull requests", href: `https://github.com/${repo}/pulls` },
+    { label: "Recent commits", href: `https://github.com/${repo}/commits` },
+    { label: "Actions (builds & checks)", href: `https://github.com/${repo}/actions` },
+  ];
+  if (words) github.push({ label: `Search the code for “${words}”`, href: `https://github.com/search?${new URLSearchParams({ q: `repo:${repo} ${words}`, type: "code" })}` });
+  if (own) github.push({ label: "Office platform repo", href: `https://github.com/${OFFICE_REPO}` });
+
+  const sb = (ref: string, path: string) => `https://supabase.com/dashboard/project/${ref}${path}`;
+  const supabase: Link[] = [];
+  if (infra?.supabaseRef) supabase.push(
+    { label: `${business?.name} database: tables`, href: sb(infra.supabaseRef, "/editor") },
+    { label: `${business?.name} database: SQL editor`, href: sb(infra.supabaseRef, "/sql/new") },
+    { label: `${business?.name} database: logs`, href: sb(infra.supabaseRef, "/logs/explorer") },
+  );
+  supabase.push(
+    { label: "Office database: tables", href: sb(OFFICE_SUPABASE_REF, "/editor"), hint: "Tasks, reminders, notes, CRM" },
+    { label: "Office database: SQL editor", href: sb(OFFICE_SUPABASE_REF, "/sql/new") },
+    { label: "Office: users & sign-in", href: sb(OFFICE_SUPABASE_REF, "/auth/users") },
+    { label: "Office: logs", href: sb(OFFICE_SUPABASE_REF, "/logs/explorer") },
+    { label: "Office: scheduled jobs (pg_cron)", href: sb(OFFICE_SUPABASE_REF, "/integrations/cron/jobs") },
+    { label: "All Supabase projects", href: "https://supabase.com/dashboard/projects" },
+  );
+
+  const vercel: Link[] = [];
+  if (infra?.vercelUrl) vercel.push({ label: `Live: ${shortHost(infra.vercelUrl)}`, href: infra.vercelUrl });
+  if (infra?.lastDeploy) vercel.push({ label: "Latest deployment", href: infra.lastDeploy, hint: infra.lastDeployState ? `State: ${infra.lastDeployState.toLowerCase()}` : undefined });
+  vercel.push(
+    { label: infra?.vercelProject ? `Vercel dashboard (project ${infra.vercelProject})` : "Vercel dashboard", href: "https://vercel.com/dashboard", hint: "Deployments, logs, env vars, domains" },
+    { label: "Office: Sites & deployments", href: "/office/sites" },
+  );
+  return [{ group: "GitHub", links: github }, { group: "Supabase", links: supabase }, { group: "Vercel", links: vercel }];
+}
+
 // ---- one-click jobs for the agent -----------------------------------------------------------------------------
 
 const ACTIONS: Record<ItemKind, { label: string; prompt: string }[]> = {
@@ -167,6 +248,7 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
   const [missing, setMissing] = useState(false);
   const [actionsVersion, setActionsVersion] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
+  const [agentLinks, setAgentLinks] = useState<FoundLink[]>([]);
 
   const load = useCallback(async () => {
     setError("");
@@ -200,6 +282,15 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
     : event ? { title: event.summary, notes: "", business_id: null, day: event.day, location: event.location, when: `${longDay(event.day)}${event.allDay ? " · all day" : ` · ${twelve(event.start)}–${twelve(event.end)}`}` }
     : null;
   const business = view?.business_id ? byId.get(view.business_id) : undefined;
+  const infra = useInfra(business);
+  // Where SQL for this item can go: the platform database, and the business's own database when it has one.
+  const dbTargets = useMemo<DbTarget[]>(() => [
+    PLATFORM_DB,
+    ...(infra?.supabaseRef && infra.supabaseRef !== PLATFORM_DB.ref && business ? [{ label: `${business.name} database`, ref: infra.supabaseRef, keys: [business.slug, business.name, infra.supabaseRef] }] : []),
+  ], [infra?.supabaseRef, business]);
+  const notesSql = useMemo(() => findSql(view?.notes || ""), [view?.notes]);
+  const notesSqlRefs = useMemo(() => [...new Set([...(view?.notes || "").matchAll(/\bdocs\/([\w.-]+\.sql)\b/g)].map((m) => m[1]))], [view?.notes]);
+  const notesLinks = useMemo(() => findLinks(view?.notes || ""), [view?.notes]);
 
   const context = !view ? "" : kind === "task" ? `This is about my task "${view.title}" (task ${id}). Start by reading it with get_task.`
     : kind === "reminder" ? `This is about my reminder "${view.title}" for ${view.when}${business ? `, business ${business.slug}` : ""} (reminder ${id}).${view.notes ? ` Its notes: ${view.notes.slice(0, 1500)}` : ""}`
@@ -254,12 +345,31 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
             />
           )}
           {task && <StepsAndDrafts task={task} />}
-          {view && <AgentPanel itemKey={`${kind}.${id}`} kind={kind} context={context} onDone={() => { setActionsVersion((v) => v + 1); reload(); }} />}
+          {view && <AgentPanel itemKey={`${kind}.${id}`} kind={kind} context={context} targets={dbTargets} onLinks={setAgentLinks} onDone={() => { setActionsVersion((v) => v + 1); reload(); }} />}
+          {(notesSql.length > 0 || notesSqlRefs.length > 0) && (
+            <div className={styles.card}>
+              <h2>SQL for this item</h2>
+              <p className={styles.muted}>From the notes. Check the database, then Copy or Open in SQL editor.</p>
+              {notesSql.map((q, i) => <SqlBlock key={i} sql={q} title={`SQL ${i + 1}`} targets={dbTargets} />)}
+              {notesSqlRefs.map((f) => <div key={f}><SqlRef file={f} targets={dbTargets} /></div>)}
+            </div>
+          )}
+          {view && <SqlLibrary targets={dbTargets} suggest={`${view.title} ${business?.slug || ""}`} />}
         </div>
 
         <aside className={styles.stack}>
           <FocusTimer canLog={Boolean(task || reminder)} onLog={(mins) => run(() => officePatch(task ? "office_tasks" : "office_reminders", `id=eq.${id}`, { notes: `${(view?.notes || "").trimEnd()}\n${`Focused ${mins}m on ${officeToday()}`}`.trim() }), `Logged ${mins} minutes.`)} />
-          {view && <LinksCard groups={smartLinks(view.title, view.notes, view.location, business, kind, view.day)} />}
+          {view && (
+            <LinksCard
+              groups={[
+                ...(agentLinks.length ? [{ group: "Suggested by the agent", links: agentLinks.map((l) => ({ label: l.title, href: l.url, hint: l.url.startsWith("http") ? shortHost(l.url) : undefined, save: Boolean(task || reminder) && !view.notes.includes(l.url) })) }] : []),
+                ...(notesLinks.length ? [{ group: "Saved in your notes", links: notesLinks.map((l) => ({ label: l.title, href: l.url })) }] : []),
+                ...smartLinks(view.title, view.notes, view.location, business, kind, view.day),
+                ...devLinks(view.title, view.notes, business, infra),
+              ]}
+              onSave={(l) => run(() => officePatch(task ? "office_tasks" : "office_reminders", `id=eq.${id}`, { notes: `${view.notes.trimEnd()}${view.notes.trim() ? "\n" : ""}Link: [${l.label.replace(/[[\]]/g, "")}](${l.href})` }), "Link saved to the notes.")}
+            />
+          )}
           {view && business && <RelatedTasks business={business} exclude={kind === "task" ? id : ""} />}
           <Approvals version={actionsVersion} />
         </aside>
@@ -397,7 +507,7 @@ function Checklist({ notes, onSave }: { notes: string; onSave: (notes: string) =
       <ul className={styles.checklist}>
         {items.map((it) => (
           <li key={it.line} className={it.done ? styles.taskDone : ""}>
-            <label><input type="checkbox" checked={it.done} onChange={() => toggle(it)} /> <span>{it.text}</span></label>
+            <label><input type="checkbox" checked={it.done} onChange={() => toggle(it)} /> <span><LinkedText text={it.text} /></span></label>
             <button type="button" className={styles.iconButton} aria-label={`Remove ${it.text}`} onClick={() => remove(it)}>✕</button>
           </li>
         ))}
@@ -467,7 +577,9 @@ function RelatedTasks({ business, exclude }: { business: Business; exclude: stri
 
 // ---- links ---------------------------------------------------------------------------------------------------
 
-function LinksCard({ groups }: { groups: { group: string; links: Link[] }[] }) {
+const shortHost = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
+
+function LinksCard({ groups, onSave }: { groups: { group: string; links: Link[] }[]; onSave: (l: Link) => void }) {
   return (
     <div className={styles.card}>
       <h2>Tools &amp; links</h2>
@@ -481,6 +593,7 @@ function LinksCard({ groups }: { groups: { group: string; links: Link[] }[] }) {
                 <li key={l.href + l.label}>
                   <a href={l.href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{l.label}{external ? " ↗" : ""}</a>
                   {l.hint && <small className={styles.muted}>{l.hint}</small>}
+                  {l.save && <button type="button" className={styles.linkButton} style={{ justifySelf: "start", fontSize: ".78rem" }} onClick={() => onSave(l)}>📌 Save to notes</button>}
                 </li>
               );
             })}
@@ -541,7 +654,7 @@ function FocusTimer({ canLog, onLog }: { canLog: boolean; onLog: (mins: number) 
 
 // ---- agent -----------------------------------------------------------------------------------------------------
 
-function AgentPanel({ itemKey, kind, context, onDone }: { itemKey: string; kind: ItemKind; context: string; onDone: () => void }) {
+function AgentPanel({ itemKey, kind, context, targets, onDone, onLinks }: { itemKey: string; kind: ItemKind; context: string; targets: DbTarget[]; onDone: () => void; onLinks: (links: FoundLink[]) => void }) {
   const storeKey = `office.itemThread.${itemKey}`;
   const [threadId, setThreadId] = useState("");
   const [items, setItems] = useState<ChatItem[]>([]);
@@ -565,6 +678,15 @@ function AgentPanel({ itemKey, kind, context, onDone }: { itemKey: string; kind:
   }, []);
   useEffect(() => { void load(threadId); }, [load, threadId]);
   useEffect(() => { const el = logRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [items, pending]);
+  // Every place the agent pointed to (links in its answers, pages it cited or read), newest first, for the links card.
+  useEffect(() => {
+    const seen = new Map<string, string>();
+    for (const it of [...items].reverse()) {
+      const found = it.kind === "assistant" ? [...findLinks(it.text), ...(it.sources || [])] : it.kind === "tool" && it.url ? [{ url: it.url, title: shortHost(it.url) }] : [];
+      for (const l of found) if (!seen.has(l.url)) seen.set(l.url, l.title);
+    }
+    onLinks([...seen].slice(0, 20).map(([url, title]) => ({ url, title })));
+  }, [items, onLinks]);
 
   async function send(text: string) {
     const ask = text.trim();
@@ -604,8 +726,8 @@ function AgentPanel({ itemKey, kind, context, onDone }: { itemKey: string; kind:
       {(items.length > 0 || pending) && (
         <div ref={logRef} className={styles.chatLog} aria-live="polite">
           {items.map((it) => it.kind === "tool"
-            ? <div key={it.id} className={`${styles.chatTool} ${it.ok ? "" : styles.chatToolFailed}`}>{it.ok ? "✓" : "✕"} {it.label}{it.detail ? ` · ${it.detail}` : ""}</div>
-            : <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.kind === "user" ? strip(it.text) : it.text}</div>)}
+            ? <div key={it.id} className={`${styles.chatTool} ${it.ok ? "" : styles.chatToolFailed}`}>{it.ok ? "✓" : "✕"} {it.label}{it.url ? <> · <a href={it.url} target="_blank" rel="noopener noreferrer nofollow">{it.detail} ↗</a></> : it.detail ? ` · ${it.detail}` : ""}</div>
+            : <div key={it.id} className={it.kind === "user" ? styles.chatUser : styles.chatBot}>{it.kind === "user" ? strip(it.text) : <><RichText text={it.text} targets={targets} /><Sources sources={it.sources || []} /></>}</div>)}
           {pending && <div className={styles.chatUser}>{pending}</div>}
           {busy && <div className={styles.chatTool}>Working… (research can take a minute)</div>}
           {note && <div className={styles.note}>{note}</div>}

@@ -11,12 +11,14 @@ export const maxDuration = 300;
 const UUID = /^[0-9a-f-]{36}$/i;
 const STAMP = /^\[Sent [^\]]*\]\n/;
 
-type Block = { type: string; text?: string; name?: string; input?: Record<string, unknown>; is_error?: boolean; content?: unknown; tool_use_id?: string };
+type Citation = { url?: string; title?: string | null };
+type Block = { type: string; text?: string; name?: string; input?: Record<string, unknown>; is_error?: boolean; content?: unknown; tool_use_id?: string; citations?: Citation[] | null };
+type Source = { url: string; title: string };
 type Row = { id: number; role: "user" | "assistant"; content: Block[]; created_at: string };
 type ChatItem =
   | { kind: "user"; id: string; text: string; at: string }
-  | { kind: "assistant"; id: string; text: string; at: string }
-  | { kind: "tool"; id: string; label: string; detail: string; ok: boolean };
+  | { kind: "assistant"; id: string; text: string; at: string; sources: Source[] }
+  | { kind: "tool"; id: string; label: string; detail: string; ok: boolean; url?: string };
 
 /** A short human description of what a tool call was about. */
 function detail(name: string, input: Record<string, unknown> = {}): string {
@@ -48,15 +50,30 @@ function toItems(rows: Row[]): ChatItem[] {
       if (text) items.push({ kind: "user", id: `u${r.id}`, text, at: r.created_at });
       continue;
     }
+    // With web search, one answer arrives as many text blocks, each with its citations: join them into one
+    // message and keep the pages it cited as its sources, so the owner can open them.
+    let current: Extract<ChatItem, { kind: "assistant" }> | null = null;
     r.content.forEach((b, i) => {
-      if (b.type === "text" && b.text?.trim()) items.push({ kind: "assistant", id: `a${r.id}-${i}`, text: b.text, at: r.created_at });
+      if (b.type === "text" && b.text) {
+        if (!current) {
+          current = { kind: "assistant", id: `a${r.id}-${i}`, text: "", at: r.created_at, sources: [] };
+          items.push(current);
+        }
+        current.text += b.text;
+        for (const c of b.citations || []) {
+          if (c.url && /^https?:\/\//i.test(c.url) && !current.sources.some((x) => x.url === c.url)) current.sources.push({ url: c.url, title: (c.title || c.url).slice(0, 200) });
+        }
+        return;
+      }
       if ((b.type === "tool_use" || b.type === "server_tool_use") && b.name) {
+        current = null;
         const id = (b as { id?: string }).id || `${r.id}-${i}`;
-        items.push({ kind: "tool", id: `t${id}`, label: toolLabel(b.name), detail: detail(b.name, b.input), ok: !failed.has(id) });
+        const url = b.name === "web_fetch" && typeof b.input?.url === "string" && /^https?:\/\//i.test(b.input.url) ? b.input.url : undefined;
+        items.push({ kind: "tool", id: `t${id}`, label: toolLabel(b.name), detail: detail(b.name, b.input), ok: !failed.has(id), url });
       }
     });
   }
-  return items;
+  return items.filter((it) => it.kind !== "assistant" || it.text.trim());
 }
 
 export async function GET(request: Request) {
