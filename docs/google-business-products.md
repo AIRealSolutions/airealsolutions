@@ -16,7 +16,6 @@ Each product has its own marketing page with a "Request a demo" form. Demo reque
 | ElectionAgents | https://airealsolutions.com/campaignsoftware | AI Campaign Management Software |
 | CemeteryBuilder.ai | https://airealsolutions.com/cemeterysoftware | Cemetery Mapping & Records Software |
 | SignForge | https://airealsolutions.com/signshopsoftware | Sign & Print Shop Production Software |
-| HUD Home Lead Engine | https://airealsolutions.com/hudhomesoftware | HUD Home Search & Referral Platform |
 | Broker Back Office | https://airealsolutions.com/realestatesoftware | Real Estate Brokerage CRM & Website |
 | AI Back Office | https://airealsolutions.com/backofficesoftware | Small Business Back Office Software |
 | Automation Factory | https://airealsolutions.com/automationsoftware | Custom Business Automation Software |
@@ -93,18 +92,6 @@ CemeteryBuilder.ai gives cemeteries an interactive plot map, burial records, a c
 **Product description:**
 
 SignForge is a production system for sign, screen-print and sublimation shops. It brings customers, quotes, design proofs, approvals and the production queue together, and connects to the cutters and printers on your shop floor. Features: Customers and quotes; Design studio; Approvals; Production queue; Equipment integration; Notifications. Request a free demo at airealsolutions.com/signshopsoftware.
-
-## HUD Home Lead Engine
-
-- **Product name:** HUD Home Lead Engine
-- **Category:** HUD Home Search & Referral Platform
-- **Button:** Learn more → https://airealsolutions.com/hudhomesoftware
-- **Service name:** HUD Home Search & Referral Platform
-- **Service description:** HUD home buyers find you, and every lead is followed up. HUD Home Lead Engine: HUD Home Search & Referral Platform for Real estate brokers, HUD-registered agents, Buyer's agents. Request a free demo.
-
-**Product description:**
-
-The HUD Home Lead Engine powers USAHUDHomes.com: nationwide HUD home search, state and city pages, property pages with an offer builder, and a referral CRM that routes buyers to partner brokers. Listing videos are created and published automatically to bring in more buyers. Features: HUD home search; Property pages; Referral CRM; Broker Finder; Listing videos; Buyer education. Request a free demo at airealsolutions.com/hudhomesoftware.
 
 ## Broker Back Office
 
