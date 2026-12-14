@@ -1,0 +1,29 @@
+.pp{--pc:var(--brand)}
+.pp-hero{max-width:1180px;margin:28px auto 20px;padding:52px 28px;display:grid;grid-template-columns:1.2fr .8fr;gap:48px;align-items:center}
+.pp-hero h1{font-size:clamp(2.4rem,5.2vw,4.6rem);line-height:1;letter-spacing:-.045em;margin-bottom:24px}
+.pp-hero h1 span{display:block;color:var(--pc)}
+.pp-intro{font-size:1.15rem;color:var(--muted);max-width:720px}
+.pp-badge{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:999px;background:var(--pc);color:#fff;letter-spacing:.06em}
+.pp .pp-primary,.pp .contact-form .button-primary{background:var(--pc)}
+.pp-for{background:var(--ink);color:#fff;border-radius:28px;padding:32px;box-shadow:var(--shadow);border-top:6px solid var(--pc)}
+.pp-for ul{list-style:none;padding:0;margin:0 0 24px}
+.pp-for li{padding:12px 0;border-top:1px solid rgba(255,255,255,.12);font-weight:700}
+.pp-section{padding-top:56px;padding-bottom:56px}
+.pp-features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.pp-features article{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:26px;border-top:4px solid var(--pc)}
+.pp-features h3{font-size:1.2rem;margin-bottom:8px}
+.pp-features p{color:var(--muted);margin:0}
+.pp-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.pp-steps div{background:#eef3f9;border-radius:20px;padding:24px}
+.pp-steps span{display:inline-flex;width:34px;height:34px;border-radius:50%;align-items:center;justify-content:center;background:var(--pc);color:#fff;font-weight:800;margin-bottom:14px}
+.pp-steps strong{display:block}
+.pp-steps p{color:var(--muted);margin:6px 0 0}
+.pp-demo{scroll-margin-top:20px;padding-top:56px}
+.pp-note{color:var(--muted);margin-top:22px}
+.pp-others{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.pp-others a{display:block;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--pc);border-radius:14px;padding:14px 16px}
+.pp-others a:hover{box-shadow:var(--shadow)}
+.pp-others strong,.pp-others small{display:block}
+.pp-others small{color:var(--muted)}
+@media (max-width:900px){.pp-hero{grid-template-columns:1fr;padding:32px 20px}.pp-features{grid-template-columns:repeat(2,1fr)}.pp-steps{grid-template-columns:1fr}}
+@media (max-width:600px){.pp-features{grid-template-columns:1fr}}
