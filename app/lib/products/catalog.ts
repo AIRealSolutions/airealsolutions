@@ -2,6 +2,11 @@
 // Each slug has a matching folder under app/ (e.g. app/paradesoftware/page.tsx).
 // The same names and blurbs are used for the Google Business Profile
 // "Products" and "Services" listings (see docs/google-business-products.md).
+// Product images (public/products/<slug>.jpg) come from scripts/product-images.mts.
+
+import { agentPortrait } from "../onboarding/AgentFace";
+import { SPECIALIZED, startPath } from "../onboarding/industries";
+import type { BaseCode, IndustryDef } from "../onboarding/catalog-data";
 
 export type ProductDef = {
   slug: string;
@@ -22,11 +27,22 @@ export type ProductDef = {
   /** Shown as a badge when the product is still being finished. */
   status?: string;
   color: string;
+  group: "software" | "agent";
+  /** Product image for Google and social sharing (public/products/<slug>.jpg). */
+  image: string;
+  /** Agent products: the agent's portrait and starting price. */
+  portrait?: string | null;
+  agentName?: string;
+  icon?: string;
+  price?: string;
 };
 
-export const PRODUCTS: ProductDef[] = [
+type SoftwareDef = Omit<ProductDef, "group" | "image">;
+
+const SOFTWARE: SoftwareDef[] = [
   {
     slug: "paradesoftware",
+    icon: "🎉",
     name: "ParadeMarshal Live",
     category: "Parade & Festival Management Software",
     headline: "Run your parade from line-up to last float, live.",
@@ -46,6 +62,7 @@ export const PRODUCTS: ProductDef[] = [
   },
   {
     slug: "clerksoftware",
+    icon: "🏛️",
     name: "VirtualClerk.ai",
     category: "AI Clerk Software for Local Government",
     headline: "An AI clerk for your board, council or committee.",
@@ -67,6 +84,7 @@ export const PRODUCTS: ProductDef[] = [
   },
   {
     slug: "billtrackingsoftware",
+    icon: "📜",
     name: "NCIssues Bill Tracker",
     category: "Legislative Bill Tracking Software",
     headline: "Know when a bill that matters to you moves.",
@@ -88,6 +106,7 @@ export const PRODUCTS: ProductDef[] = [
   },
   {
     slug: "campaignsoftware",
+    icon: "🗳️",
     name: "ElectionAgents",
     category: "AI Campaign Management Software",
     headline: "AI agents that help run your campaign.",
@@ -109,6 +128,7 @@ export const PRODUCTS: ProductDef[] = [
   },
   {
     slug: "cemeterysoftware",
+    icon: "🕊️",
     name: "CemeteryBuilder.ai",
     category: "Cemetery Mapping & Records Software",
     headline: "Map every plot. Keep every record. Share the history.",
@@ -130,6 +150,7 @@ export const PRODUCTS: ProductDef[] = [
   },
   {
     slug: "signshopsoftware",
+    icon: "🪧",
     name: "SignForge",
     category: "Sign & Print Shop Production Software",
     headline: "From quote to finished sign, in one system.",
@@ -150,6 +171,7 @@ export const PRODUCTS: ProductDef[] = [
   },
   {
     slug: "realestatesoftware",
+    icon: "🏡",
     name: "Broker Back Office",
     category: "Real Estate Brokerage CRM & Website",
     headline: "A website and back office for your whole brokerage.",
@@ -171,6 +193,7 @@ export const PRODUCTS: ProductDef[] = [
   },
   {
     slug: "backofficesoftware",
+    icon: "🗂️",
     name: "AI Back Office",
     category: "Small Business Back Office Software",
     headline: "Your CRM, billing, books and schedule, with AI agents on staff.",
@@ -190,6 +213,7 @@ export const PRODUCTS: ProductDef[] = [
   },
   {
     slug: "automationsoftware",
+    icon: "⚙️",
     name: "Automation Factory",
     category: "Custom Business Automation Software",
     headline: "Tell us the work. We build the software that does it.",
@@ -211,6 +235,7 @@ export const PRODUCTS: ProductDef[] = [
   },
   {
     slug: "golfsoftware",
+    icon: "⛳",
     name: "Golf Buddy",
     category: "Golf Group Scoring App",
     headline: "Scorecards, side games and a season leaderboard for your golf group.",
@@ -231,6 +256,63 @@ export const PRODUCTS: ProductDef[] = [
     color: "#15803d",
   },
 ];
+
+// Specialty agents: one product per industry specialist, built from the onboarding catalog.
+const AGENT_META: Record<string, { slug: string; label: string; audience: string[] }> = {
+  real_estate: { slug: "realestateaiagent", label: "Real Estate", audience: ["Brokerages", "Real estate teams", "Solo agents", "Property managers"] },
+  financial_advising: { slug: "financialadvisoraiagent", label: "Financial Advisor", audience: ["RIAs and independent advisors", "Insurance agencies", "Planning practices", "Tax-planning firms"] },
+  health_care: { slug: "healthcareaiagent", label: "Health Care", audience: ["Medical clinics", "Dental offices", "Therapy and chiropractic", "Med spas and home health"] },
+  home_repair: { slug: "homerepairaiagent", label: "Home Repair", audience: ["Plumbing and HVAC", "Electrical and roofing", "Handyman services", "Painting contractors"] },
+  construction: { slug: "constructionaiagent", label: "Construction", audience: ["General contractors", "Home builders", "Remodelers", "Specialty subcontractors"] },
+  re_investor: { slug: "realestateinvestoraiagent", label: "Real Estate Investor", audience: ["Rental investors", "Airbnb and VRBO hosts", "House flippers", "Small property managers"] },
+  barbershop: { slug: "barbershopaiagent", label: "Barbershop", audience: ["Barbershops", "Chair-renting barbers", "Mobile barbers", "Grooming studios"] },
+  car_detailing: { slug: "cardetailingaiagent", label: "Car Detailing", audience: ["Mobile detailers", "Detail shops", "Ceramic coating pros", "Boat and RV detailers"] },
+  cleaning_service: { slug: "cleaningserviceaiagent", label: "Cleaning Service", audience: ["House cleaners and maid services", "Move-out cleaners", "Vacation rental turnovers", "Office and janitorial crews"] },
+  debris_removal: { slug: "junkremovalaiagent", label: "Junk Removal", audience: ["Junk removal crews", "Dumpster rental", "Storm cleanup", "Cleanouts and light demo"] },
+  landscaping: { slug: "landscapingaiagent", label: "Landscaping", audience: ["Lawn care companies", "Landscapers", "Hardscaping and irrigation", "Tree and shrub care"] },
+  sales_rep: { slug: "salesrepaiagent", label: "Sales Rep", audience: ["Independent reps", "Manufacturer's reps", "Distributor outside sales", "Direct-sales consultants"] },
+  retail_store: { slug: "retailstoreaiagent", label: "Retail Store", audience: ["Boutiques and gift shops", "Hardware and outdoor stores", "Bookstores", "Specialty food shops"] },
+  pet_sitting: { slug: "petsittingaiagent", label: "Pet Sitting", audience: ["Pet sitters", "Dog walkers", "Overnight house sitters", "In-home boarding"] },
+  consignment: { slug: "consignmentaiagent", label: "Consignment Shop", audience: ["Consignment boutiques", "Furniture consignment", "Kids' resale", "Vintage and antique dealers"] },
+  ecommerce: { slug: "ecommerceaiagent", label: "E-commerce", audience: ["Online stores", "Makers and brands", "Etsy and Amazon sellers", "Retailers going online"] },
+  social_builder: { slug: "socialmediaaiagent", label: "Social Media", audience: ["Creators and influencers", "Social media managers", "Agencies", "Brand-building businesses"] },
+};
+
+const FEATURE_ORDER: { code: BaseCode; title: string }[] = [
+  { code: "portal", title: "Customer portal" }, { code: "scheduling", title: "Scheduling" }, { code: "crm", title: "CRM" },
+  { code: "marketing", title: "Marketing" }, { code: "website", title: "Website" }, { code: "accounting", title: "Accounting" },
+];
+
+const usdMonthly = (cents: number) => `From $${Math.round(cents / 100)}/mo`;
+
+function agentProduct(d: IndustryDef): ProductDef {
+  const m = AGENT_META[d.code];
+  if (!m) throw new Error(`No product entry for agent ${d.code}`);
+  const slug = m.slug;
+  return {
+    slug,
+    name: `${d.agent.name}, ${m.label} AI Agent`,
+    category: `${m.label} AI Agent`,
+    headline: d.tagline,
+    intro: d.agent.bio,
+    audience: m.audience,
+    features: FEATURE_ORDER.filter((f) => d.base?.[f.code]).map((f) => ({ title: f.title, text: d.base![f.code].summary })),
+    demo: d.agent.skills,
+    liveUrl: startPath(d.code),
+    liveLabel: `Start with ${d.agent.name}`,
+    color: d.color,
+    group: "agent",
+    image: `/products/${slug}.jpg`,
+    portrait: agentPortrait(d.agent.name),
+    agentName: d.agent.name,
+    icon: d.icon,
+    price: usdMonthly(d.plan.monthly_price_cents),
+  };
+}
+
+export const SOFTWARE_PRODUCTS: ProductDef[] = SOFTWARE.map((p) => ({ ...p, group: "software", image: `/products/${p.slug}.jpg` }));
+export const AGENT_PRODUCTS: ProductDef[] = SPECIALIZED.map(agentProduct);
+export const PRODUCTS: ProductDef[] = [...SOFTWARE_PRODUCTS, ...AGENT_PRODUCTS];
 
 export const getProduct = (slug: string) => {
   const p = PRODUCTS.find((x) => x.slug === slug);
