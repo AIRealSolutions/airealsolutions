@@ -168,7 +168,7 @@ function Chat({ onActions, actionsVersion }: { onActions: () => void; actionsVer
 
 // ---- approvals ------------------------------------------------------------------------------------------
 
-function Approvals({ version }: { version: number }) {
+export function Approvals({ version }: { version: number }) {
   const [actions, setActions] = useState<Action[]>([]);
   const [edits, setEdits] = useState<Record<string, Record<string, string>>>({});
   const [busy, setBusy] = useState("");

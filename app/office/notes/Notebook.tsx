@@ -31,7 +31,11 @@ export default function Notebook() {
       setLoading(false);
     }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  // Arriving from a schedule item's "Open in Notebook" link: /office/notes?note=<id>.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("note");
+    void load(id && /^[0-9a-f-]{36}$/i.test(id) ? id : undefined);
+  }, [load]);
 
   async function newNote() {
     try {

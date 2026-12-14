@@ -477,3 +477,30 @@ a.feedTitle:hover{color:var(--brand);text-decoration:underline}
   .compTabs a{white-space:nowrap}
 }
 @media(max-width:900px){.compCurrent .compHead a.compRow{background:var(--brand)}}
+/* Schedule item workspace (/office/schedule/<kind>/<id>) */
+.itemLayout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.itemTitle{display:flex;align-items:center;gap:10px}
+.itemMeta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.itemFacts{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 10px}
+.itemFacts dt{font-weight:800;color:var(--muted)}
+.itemFacts dd{margin:0}
+.itemLink{color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.itemLink:hover{color:var(--brand)}
+.checklist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:4px}
+.checklist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:8px}
+.checklist li:hover{background:#f6f8fb}
+.checklist label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.checklist input{margin-top:5px}
+.agentActions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.agentActions :global(.button){padding:8px 14px;font-size:.86rem}
+.linkGroup{margin-bottom:12px}
+.linkGroup ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px}
+.linkGroup li{display:grid}
+.linkGroup a{color:var(--brand);font-weight:700;font-size:.9rem}
+.linkGroupName{text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:var(--accent);font-size:.7rem}
+.timerFace{font-size:2.6rem;font-weight:800;letter-spacing:-.03em;text-align:center;font-variant-numeric:tabular-nums}
+.entryLink{display:grid;gap:1px;color:inherit}
+.weekDue a{color:inherit}
+a.allDay{display:block}
+.entryLink:hover span,.weekDue a:hover,a.allDay:hover{text-decoration:underline}
+@media(max-width:980px){.itemLayout{grid-template-columns:1fr}}

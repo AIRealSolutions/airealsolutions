@@ -13,12 +13,14 @@ import {
 type CalEvent = { id: string; day: string; summary: string; allDay: boolean; start: string; end: string; htmlLink: string; location: string | null };
 type Block = { id: string; business_id: string | null; weekday: number; start_time: string; end_time: string; label: string | null };
 type ProgressResult = { business: string; repo: string | null; path: string | null; status: string; summary?: string; added?: { id: string; title: string; due_on: string }[]; error?: string };
-type Entry = { key: string; start: string; end: string; title: string; kind: "event" | "block" | "reminder"; business_id: string | null; href?: string };
+type Entry = { key: string; start: string; end: string; title: string; kind: "event" | "block" | "reminder"; business_id: string | null; href: string };
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const isoDow = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
 const monday = (date: string) => shiftDate(date, 1 - isoDow(date));
 const hhmm = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: OFFICE_TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+/** The page that opens one schedule item with its tools. Calendar events carry their details in the link. */
+const eventHref = (e: CalEvent) => `/office/schedule/event/${encodeURIComponent(e.id)}?${new URLSearchParams({ s: e.summary, d: e.day, st: e.start, en: e.end, loc: e.location || "", link: e.htmlLink })}`;
 const twelve = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "a" : "p"}`; };
 
 export default function ScheduleBoard() {
@@ -68,13 +70,13 @@ export default function ScheduleBoard() {
   const entriesFor = (day: string): Entry[] => {
     const dow = isoDow(day);
     const list: Entry[] = [
-      ...events.filter((e) => e.day === day && !e.allDay).map((e) => ({ key: `e${e.id}`, start: e.start, end: e.end, title: e.summary, kind: "event" as const, business_id: null, href: e.htmlLink })),
+      ...events.filter((e) => e.day === day && !e.allDay).map((e) => ({ key: `e${e.id}`, start: e.start, end: e.end, title: e.summary, kind: "event" as const, business_id: null, href: eventHref(e) })),
       ...blocks.filter((b) => b.weekday === dow).map((b) => ({
         key: `b${b.id}`, start: b.start_time.slice(0, 5), end: b.end_time.slice(0, 5),
-        title: b.label || (b.business_id ? byId.get(b.business_id)?.name : null) || "Block", kind: "block" as const, business_id: b.business_id,
+        title: b.label || (b.business_id ? byId.get(b.business_id)?.name : null) || "Block", kind: "block" as const, business_id: b.business_id, href: `/office/schedule/block/${b.id}`,
       })),
       ...reminders.filter((r) => new Intl.DateTimeFormat("en-CA", { timeZone: OFFICE_TZ }).format(new Date(r.remind_at)) === day)
-        .map((r) => ({ key: `r${r.id}`, start: hhmm(r.remind_at), end: "", title: r.title, kind: "reminder" as const, business_id: r.business_id })),
+        .map((r) => ({ key: `r${r.id}`, start: hhmm(r.remind_at), end: "", title: r.title, kind: "reminder" as const, business_id: r.business_id, href: `/office/schedule/reminder/${r.id}` })),
     ];
     return list.sort((a, b) => a.start.localeCompare(b.start));
   };
@@ -101,7 +103,7 @@ export default function ScheduleBoard() {
         <div>
           <span className="product-tag">Run</span>
           <h1>Schedule</h1>
-          <p>Your Google Calendar, standing time blocks for each business, reminders and tasks due, one week at a time. “Pull next steps” reads each repo&apos;s progress.md (also done every weekday morning).</p>
+          <p>Your Google Calendar, standing time blocks for each business, reminders and tasks due, one week at a time. Click any item to open it with an agent, a checklist, a focus timer and links that help you finish it. “Pull next steps” reads each repo&apos;s progress.md (also done every weekday morning).</p>
         </div>
         <div className={styles.headerActions}>
           <button className="button" onClick={pullSteps} disabled={pulling} title="Read progress.md in each business's GitHub repo and add its next steps as tasks">{pulling ? "Reading repos…" : "Pull next steps"}</button>
@@ -149,19 +151,21 @@ export default function ScheduleBoard() {
                 <strong>{DAYS[i]}</strong>
                 <span>{new Date(`${day}T12:00:00Z`).getUTCDate()}</span>
               </div>
-              {allDay.map((e) => <div key={e.id} className={styles.allDay}>{e.summary}</div>)}
+              {allDay.map((e) => <a key={e.id} href={eventHref(e)} className={styles.allDay}>{e.summary}</a>)}
               <ul className={styles.weekEntries}>
                 {entries.map((e) => (
                   <li key={e.key} className={styles[`entry_${e.kind}`]}>
-                    <time>{twelve(e.start)}{e.end ? `–${twelve(e.end)}` : ""}</time>
-                    {e.href ? <a href={e.href} target="_blank" rel="noopener noreferrer">{e.title}</a> : <span>{e.kind === "reminder" ? `⏰ ${e.title}` : e.title}</span>}
+                    <a className={styles.entryLink} href={e.href} title="Open with tools and the agent">
+                      <time>{twelve(e.start)}{e.end ? `–${twelve(e.end)}` : ""}</time>
+                      <span>{e.kind === "reminder" ? `⏰ ${e.title}` : e.title}</span>
+                    </a>
                   </li>
                 ))}
               </ul>
               {due.length > 0 && (
                 <div className={styles.weekDue}>
                   <small>{due.length} task{due.length === 1 ? "" : "s"} due</small>
-                  <ul>{due.slice(0, 4).map((t) => <li key={t.id}>{t.title}</li>)}{due.length > 4 && <li>+{due.length - 4} more</li>}</ul>
+                  <ul>{due.slice(0, 6).map((t) => <li key={t.id}><a href={`/office/schedule/task/${t.id}`}>{t.title}</a></li>)}{due.length > 6 && <li><a href="/office/tasks">+{due.length - 6} more</a></li>}</ul>
                 </div>
               )}
               {!entries.length && !allDay.length && !due.length && <small className={styles.muted}>Open</small>}
@@ -178,10 +182,10 @@ export default function ScheduleBoard() {
           {repeating.tasks.length + repeating.reminders.length === 0 && <p className={styles.muted}>None yet.</p>}
           <ul className={styles.plainList}>
             {repeating.tasks.map((t) => (
-              <li key={t.id}><strong>{t.title}</strong><span className={styles.taskMeta}><small className={styles.muted}>Task · {RECURRENCES.find((r) => r.value === t.recurrence)?.label}{t.due_on ? ` · next ${t.due_on}` : ""}</small><BizTag business={t.business_id ? byId.get(t.business_id) : undefined} /></span></li>
+              <li key={t.id}><strong><a href={`/office/schedule/task/${t.id}`}>{t.title}</a></strong><span className={styles.taskMeta}><small className={styles.muted}>Task · {RECURRENCES.find((r) => r.value === t.recurrence)?.label}{t.due_on ? ` · next ${t.due_on}` : ""}</small><BizTag business={t.business_id ? byId.get(t.business_id) : undefined} /></span></li>
             ))}
             {repeating.reminders.map((r) => (
-              <li key={r.id}><strong>{r.title}</strong><span className={styles.taskMeta}><small className={styles.muted}>Reminder · {RECURRENCES.find((x) => x.value === r.recurrence)?.label} · next {prettyDateTime(r.remind_at)}</small><BizTag business={r.business_id ? byId.get(r.business_id) : undefined} /></span></li>
+              <li key={r.id}><strong><a href={`/office/schedule/reminder/${r.id}`}>{r.title}</a></strong><span className={styles.taskMeta}><small className={styles.muted}>Reminder · {RECURRENCES.find((x) => x.value === r.recurrence)?.label} · next {prettyDateTime(r.remind_at)}</small><BizTag business={r.business_id ? byId.get(r.business_id) : undefined} /></span></li>
             ))}
           </ul>
         </article>
@@ -218,7 +222,7 @@ function TimeBlocks({ businesses, blocks, onChanged, onError }: {
         {blocks.map((b) => (
           <li key={b.id} className={styles.reminderRow}>
             <div>
-              <strong>{DAYS[b.weekday - 1]} {twelve(b.start_time.slice(0, 5))}–{twelve(b.end_time.slice(0, 5))}</strong>
+              <strong><a href={`/office/schedule/block/${b.id}`}>{DAYS[b.weekday - 1]} {twelve(b.start_time.slice(0, 5))}–{twelve(b.end_time.slice(0, 5))}</a></strong>
               <span className={styles.taskMeta}><BizTag business={businesses.find((x) => x.id === b.business_id)} />{b.label && <small className={styles.muted}>{b.label}</small>}</span>
             </div>
             <button type="button" className={styles.linkButton} onClick={async () => { await officeDelete("office_time_blocks", b.id); await onChanged(); }}>Remove</button>

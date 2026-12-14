@@ -111,7 +111,7 @@ export default function SchedulerBoard() {
           {reminders == null ? <p className={styles.muted}>Loading…</p> : upcoming.length === 0 ? <p>No one-time reminders in the next week.</p> : (
             <ul className={styles.plainList}>
               {upcoming.map((r) => (
-                <li key={r.id}><span>{r.title} {r.business_id && <BizTag business={byId.get(r.business_id)} />}</span><small>{prettyDateTime(r.remind_at)}</small></li>
+                <li key={r.id}><span><a href={`/office/schedule/reminder/${r.id}`}>{r.title}</a> {r.business_id && <BizTag business={byId.get(r.business_id)} />}</span><small>{prettyDateTime(r.remind_at)}</small></li>
               ))}
             </ul>
           )}
@@ -123,13 +123,13 @@ export default function SchedulerBoard() {
             <ul className={styles.plainList}>
               {tasks.map((t) => (
                 <li key={t.id}>
-                  <span>{t.title} {t.business_id && <BizTag business={byId.get(t.business_id)} />}</span>
+                  <span><a href={`/office/schedule/task/${t.id}`}>{t.title}</a> {t.business_id && <BizTag business={byId.get(t.business_id)} />}</span>
                   <small>Task · {recurrenceLabel(t.recurrence)}{t.due_on ? ` · next ${t.due_on < today ? `overdue since ${t.due_on}` : t.due_on}` : ""}</small>
                 </li>
               ))}
               {recurringReminders.map((r) => (
                 <li key={r.id}>
-                  <span>{r.title} {r.business_id && <BizTag business={byId.get(r.business_id)} />}</span>
+                  <span><a href={`/office/schedule/reminder/${r.id}`}>{r.title}</a> {r.business_id && <BizTag business={byId.get(r.business_id)} />}</span>
                   <small>Reminder · {recurrenceLabel(r.recurrence)} · next {prettyDateTime(r.remind_at)}</small>
                 </li>
               ))}
@@ -143,7 +143,7 @@ export default function SchedulerBoard() {
             <ul className={styles.plainList}>
               {blocks.map((b) => (
                 <li key={b.id}>
-                  <span>{WEEKDAYS[b.weekday]} {hm(b.start_time)}–{hm(b.end_time)} {b.label ?? ""} {b.business_id && <BizTag business={byId.get(b.business_id)} />}</span>
+                  <span><a href={`/office/schedule/block/${b.id}`}>{WEEKDAYS[b.weekday]} {hm(b.start_time)}–{hm(b.end_time)} {b.label ?? ""}</a> {b.business_id && <BizTag business={byId.get(b.business_id)} />}</span>
                 </li>
               ))}
             </ul>
