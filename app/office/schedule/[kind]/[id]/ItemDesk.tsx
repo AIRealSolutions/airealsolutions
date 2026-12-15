@@ -295,7 +295,7 @@ export default function ItemDesk({ kind, id }: { kind: ItemKind; id: string }) {
   const context = !view ? "" : kind === "task" ? `This is about my task "${view.title}" (task ${id}). Start by reading it with get_task.`
     : kind === "reminder" ? `This is about my reminder "${view.title}" for ${view.when}${business ? `, business ${business.slug}` : ""} (reminder ${id}).${view.notes ? ` Its notes: ${view.notes.slice(0, 1500)}` : ""}`
     : kind === "block" && block ? `This is about my standing time block every ${DAYS[block.weekday - 1]} ${block.start_time.slice(0, 5)}-${block.end_time.slice(0, 5)}${block.label ? ` "${block.label}"` : ""}${business ? ` for business ${business.slug}` : " (general, any business)"} (block ${id}). Its next occurrence is ${view.day}.`
-    : `This is about my calendar event "${view.title}" on ${view.day}${event?.allDay ? " (all day)" : ` from ${event?.start} to ${event?.end}`}${view.location ? ` at ${view.location}` : ""}.`;
+    : `This is about my calendar event "${view.title}" on ${view.day}${event?.allDay ? " (all day)" : ` from ${event?.start} to ${event?.end}`}${view.location ? ` at ${view.location}` : ""} (event ${id}).`;
 
   if (missing) {
     return (

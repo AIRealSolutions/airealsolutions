@@ -3,7 +3,7 @@
 //   POST { thread_id?: uuid, message }     send a message; starts a new chat when thread_id is missing
 import { officeAiConfigured } from "../../../../lib/agents/office-agents";
 import { errorResponse, HttpError, readJson } from "../../../../lib/integrations/server";
-import { chatTurn, toolLabel } from "../../../../lib/office/assistant";
+import { chatTurn, CONTEXT_OPEN, toolLabel } from "../../../../lib/office/assistant";
 import { asUser, requireOffice, WORK } from "../../../../lib/office/server";
 
 export const maxDuration = 300;
@@ -28,6 +28,8 @@ function detail(name: string, input: Record<string, unknown> = {}): string {
     case "create_task": return v("title");
     case "create_reminder": return `${v("title")} · ${v("remind_at").replace("T", " ")}`;
     case "create_calendar_event": return `${v("summary")} · ${v("start").replace("T", " ")}${Array.isArray(input.attendees) && input.attendees.length ? " (needs approval)" : ""}`;
+    case "move_calendar_event": return `${v("start").replace("T", " ")}–${v("end").replace("T", " ")}${input.notify_guests ? " (guests emailed)" : ""}`;
+    case "delete_calendar_event": return input.notify_guests ? "guests emailed" : "";
     case "draft_email": return `${v("to")}: ${v("subject")} (needs approval)`;
     case "draft_text": return `${v("to")} (needs approval)`;
     case "search_inbox": return v("query");
@@ -46,7 +48,8 @@ function toItems(rows: Row[]): ChatItem[] {
   const items: ChatItem[] = [];
   for (const r of rows) {
     if (r.role === "user") {
-      const text = r.content.filter((b) => b.type === "text").map((b) => b.text || "").join("\n").replace(STAMP, "");
+      // Skip the <office_context> block: it is the assistant's background, not something the owner wrote.
+      const text = r.content.filter((b) => b.type === "text" && !(b.text || "").startsWith(CONTEXT_OPEN)).map((b) => b.text || "").join("\n").replace(STAMP, "");
       if (text) items.push({ kind: "user", id: `u${r.id}`, text, at: r.created_at });
       continue;
     }

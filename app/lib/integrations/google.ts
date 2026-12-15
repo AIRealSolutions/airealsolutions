@@ -310,3 +310,20 @@ export async function moveEvent(
   await logIntegrationEvent(user, "calendar", "event_moved", { event_id: e.id, start: "startDate" in when ? when.startDate : when.start, notify });
   return toEvent(e);
 }
+
+/** Delete an event from the primary calendar. notify emails the guests that it was cancelled. */
+export async function deleteEvent(user: FactoryUser, id: string, notify = false): Promise<void> {
+  const eventId = oneLine(id, 1024);
+  if (!eventId) throw new HttpError(400, "Event id is required.");
+  const token = await accessToken(user);
+  const p = new URLSearchParams({ sendUpdates: notify ? "all" : "none" });
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?${p}`, {
+    method: "DELETE", cache: "no-store", headers: { Authorization: `Bearer ${token}` },
+  });
+  // 410 Gone: already deleted, which is the outcome asked for.
+  if (!r.ok && r.status !== 410) {
+    const d = await r.json().catch(() => ({}));
+    throw new HttpError(r.status === 401 || r.status === 403 ? 409 : r.status === 404 ? 404 : 502, d?.error?.message || "Google could not delete the event.");
+  }
+  await logIntegrationEvent(user, "calendar", "event_deleted", { event_id: eventId, notify });
+}
