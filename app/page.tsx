@@ -211,7 +211,7 @@ export default function Home() {
       <footer>
         <div className="brand footer-brand"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span><span>Real Solutions</span></div>
         <p>Making real solutions for modern business objectives using AI tools.</p>
-        <span>© {new Date().getFullYear()} AI Real Solutions</span>
+        <span>© {new Date().getFullYear()} AI Real Solutions · <a href="/site-map">Site Map</a></span>
       </footer>
     </main>
   );
