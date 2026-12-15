@@ -228,15 +228,24 @@ export async function listEvents(user: FactoryUser, max = 10): Promise<CalendarE
 
 /** Events on the primary calendar between two instants (ISO strings), e.g. one day for the Office planner. */
 export async function listEventsBetween(user: FactoryUser, timeMin: string, timeMax: string, max = 50): Promise<CalendarEvent[]> {
-  const p = new URLSearchParams({
-    timeMin,
-    timeMax,
-    maxResults: String(Math.min(Math.max(max, 1), 100)),
-    singleEvents: "true",
-    orderBy: "startTime",
-  });
-  const d = await google<{ items?: GEvent[] }>(user, `https://www.googleapis.com/calendar/v3/calendars/primary/events?${p}`);
-  return (d.items || []).map(toEvent);
+  const limit = Math.min(Math.max(max, 1), 500);
+  const out: CalendarEvent[] = [];
+  let pageToken: string | undefined;
+  // Google returns at most 250 per page; follow nextPageToken until we have `limit`.
+  do {
+    const p = new URLSearchParams({
+      timeMin,
+      timeMax,
+      maxResults: String(Math.min(limit - out.length, 250)),
+      singleEvents: "true",
+      orderBy: "startTime",
+    });
+    if (pageToken) p.set("pageToken", pageToken);
+    const d = await google<{ items?: GEvent[]; nextPageToken?: string }>(user, `https://www.googleapis.com/calendar/v3/calendars/primary/events?${p}`);
+    out.push(...(d.items || []).map(toEvent));
+    pageToken = d.nextPageToken;
+  } while (pageToken && out.length < limit);
+  return out;
 }
 
 const LOCAL_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
