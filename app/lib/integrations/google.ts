@@ -203,9 +203,9 @@ export async function listGmail(user: FactoryUser, q = "", max = 10): Promise<In
 
 // ---- Calendar --------------------------------------------------------------
 
-export type CalendarEvent = { id: string; summary: string; start: string; end: string; htmlLink: string; location?: string };
+export type CalendarEvent = { id: string; summary: string; start: string; end: string; htmlLink: string; location?: string; guests?: number };
 
-type GEvent = { id: string; summary?: string; htmlLink: string; location?: string; start: { dateTime?: string; date?: string }; end: { dateTime?: string; date?: string } };
+type GEvent = { id: string; summary?: string; htmlLink: string; location?: string; attendees?: { self?: boolean }[]; start: { dateTime?: string; date?: string }; end: { dateTime?: string; date?: string } };
 const toEvent = (e: GEvent): CalendarEvent => ({
   id: e.id,
   summary: e.summary || "(no title)",
@@ -213,6 +213,7 @@ const toEvent = (e: GEvent): CalendarEvent => ({
   end: e.end.dateTime || e.end.date || "",
   htmlLink: e.htmlLink,
   location: e.location,
+  guests: (e.attendees || []).filter((a) => !a.self).length,
 });
 
 export async function listEvents(user: FactoryUser, max = 10): Promise<CalendarEvent[]> {
@@ -273,5 +274,39 @@ export async function createEvent(
     }),
   });
   await logIntegrationEvent(user, "calendar", "event_created", { event_id: e.id, summary, start: input.start, attendees: attendees.length });
+  return toEvent(e);
+}
+
+/**
+ * Move an event to a new time. Timed: start/end as local "2026-11-07T10:00" in timeZone.
+ * All-day: startDate/endDate as "2026-11-07" (endDate exclusive). notify emails the guests.
+ */
+export async function moveEvent(
+  user: FactoryUser,
+  id: string,
+  when: { start: string; end: string; timeZone?: string } | { startDate: string; endDate: string },
+  notify = false,
+): Promise<CalendarEvent> {
+  const eventId = oneLine(id, 1024);
+  if (!eventId) throw new HttpError(400, "Event id is required.");
+  let body: object;
+  if ("startDate" in when) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(when.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(when.endDate) || when.endDate <= when.startDate) {
+      throw new HttpError(400, "All-day dates must look like 2026-11-07, end after start.");
+    }
+    body = { start: { date: when.startDate, dateTime: null }, end: { date: when.endDate, dateTime: null } };
+  } else {
+    if (!LOCAL_DT.test(when.start) || !LOCAL_DT.test(when.end)) throw new HttpError(400, "Start and end must look like 2026-11-07T10:00.");
+    if (when.end <= when.start) throw new HttpError(400, "End must be after start.");
+    const timeZone = oneLine(when.timeZone || DEFAULT_TIME_ZONE, 64);
+    const dt = (v: string) => (v.length === 16 ? `${v}:00` : v);
+    body = { start: { dateTime: dt(when.start), timeZone, date: null }, end: { dateTime: dt(when.end), timeZone, date: null } };
+  }
+  const p = new URLSearchParams({ sendUpdates: notify ? "all" : "none" });
+  const e = await google<GEvent>(user, `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?${p}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+  await logIntegrationEvent(user, "calendar", "event_moved", { event_id: e.id, start: "startDate" in when ? when.startDate : when.start, notify });
   return toEvent(e);
 }
