@@ -147,3 +147,10 @@ a.chip:hover{filter:brightness(.97);text-decoration:none}
 .dialogFoot{display:flex;justify-content:flex-end;gap:8px;align-items:center}
 .dialogHint{margin-right:auto;font-size:.76rem;color:var(--muted)}
 .dialogErr{color:#b91c1c;font-size:.84rem}
+
+/* moving items */
+.grab{cursor:grab}
+.grab:active{cursor:grabbing}
+.movingSrc{opacity:.35!important}
+.ghost{z-index:6;opacity:.92;box-shadow:0 10px 24px rgba(15,23,42,.22),0 0 0 2px var(--k);pointer-events:none;cursor:grabbing}
+.dropOver{background:rgba(29,78,216,.10)!important;box-shadow:inset 0 0 0 2px var(--brand)}

@@ -4,12 +4,19 @@ import { OFFICE_TZ, eventHref, shiftDate, type Recurrence, type Reminder, type T
 
 export type View = "day" | "week" | "month" | "agenda";
 export type Kind = "event" | "block" | "reminder" | "task";
-export type CalEvent = { id: string; day: string; endDay?: string; summary: string; allDay: boolean; start: string; end: string; htmlLink: string; location: string | null };
+export type CalEvent = { id: string; day: string; endDay?: string; summary: string; allDay: boolean; start: string; end: string; htmlLink: string; location: string | null; guests?: number };
 export type Block = { id: string; business_id: string | null; weekday: number; start_time: string; end_time: string; label: string | null };
 export type Item = {
   key: string; kind: Kind; day: string; title: string;
   start: string | null; end: string | null; allDay: boolean;
   business_id: string | null; href: string; location?: string | null; repeat?: boolean; projected?: boolean;
+  /** The source row or Google event id. */
+  id: string;
+  /** Can be dragged to a new day or time. */
+  movable?: boolean;
+  /** All-day events: length in days, and which day of it this piece is. */
+  days?: number; offset?: number;
+  guests?: number;
 };
 
 export const KINDS: { kind: Kind; label: string; color: string }[] = [
@@ -111,41 +118,45 @@ export function buildItems(
   for (const e of data.events) {
     const last = e.endDay && e.endDay > e.day ? e.endDay : e.day;
     const href = eventHref(e);
+    const base = { id: e.id, kind: "event" as const, title: e.summary, business_id: null, href, location: e.location, guests: e.guests || 0 };
+    const length = Math.round((Date.parse(`${last}T12:00:00Z`) - Date.parse(`${e.day}T12:00:00Z`)) / 86_400_000) + 1;
     if (e.allDay) {
       for (let x = e.day < start ? start : e.day; x <= last && x < end; x = shiftDate(x, 1)) {
-        push({ key: `e${e.id}${x}`, kind: "event", day: x, title: e.summary, start: null, end: null, allDay: true, business_id: null, href, location: e.location });
+        const offset = Math.round((Date.parse(`${x}T12:00:00Z`) - Date.parse(`${e.day}T12:00:00Z`)) / 86_400_000);
+        push({ ...base, key: `e${e.id}${x}`, day: x, start: null, end: null, allDay: true, movable: true, days: length, offset });
       }
       continue;
     }
     if (last === e.day) {
-      push({ key: `e${e.id}`, kind: "event", day: e.day, title: e.summary, start: e.start, end: e.end <= e.start ? fromMin(Math.min(toMin(e.start) + 30, 1440)) : e.end, allDay: false, business_id: null, href, location: e.location });
+      push({ ...base, key: `e${e.id}`, day: e.day, start: e.start, end: e.end <= e.start ? fromMin(Math.min(toMin(e.start) + 30, 1440)) : e.end, allDay: false, movable: e.end > e.start });
       continue;
     }
     // Spans midnight: tail of the first day, whole middle days, head of the last day.
     for (let x = e.day; x <= last; x = shiftDate(x, 1)) {
       const first = x === e.day, lastDay = x === last;
-      if (!first && !lastDay) push({ key: `e${e.id}${x}`, kind: "event", day: x, title: e.summary, start: null, end: null, allDay: true, business_id: null, href, location: e.location });
-      else if (first) push({ key: `e${e.id}${x}`, kind: "event", day: x, title: e.summary, start: e.start, end: "24:00", allDay: false, business_id: null, href, location: e.location });
-      else if (e.end !== "00:00") push({ key: `e${e.id}${x}`, kind: "event", day: x, title: e.summary, start: "00:00", end: e.end, allDay: false, business_id: null, href, location: e.location });
+      // Overnight events are left in place: open them in Google Calendar to move them.
+      if (!first && !lastDay) push({ ...base, key: `e${e.id}${x}`, day: x, start: null, end: null, allDay: true });
+      else if (first) push({ ...base, key: `e${e.id}${x}`, day: x, start: e.start, end: "24:00", allDay: false });
+      else if (e.end !== "00:00") push({ ...base, key: `e${e.id}${x}`, day: x, start: "00:00", end: e.end, allDay: false });
     }
   }
 
   for (const day of range.days) {
     const dow = isoDow(day);
     for (const b of data.blocks) if (b.weekday === dow) {
-      push({ key: `b${b.id}${day}`, kind: "block", day, title: b.label || byIdName(b.business_id) || "Block", start: b.start_time.slice(0, 5), end: b.end_time.slice(0, 5), allDay: false, business_id: b.business_id, href: `/office/schedule/block/${b.id}` });
+      push({ id: b.id, key: `b${b.id}${day}`, kind: "block", day, title: b.label || byIdName(b.business_id) || "Block", start: b.start_time.slice(0, 5), end: b.end_time.slice(0, 5), allDay: false, business_id: b.business_id, href: `/office/schedule/block/${b.id}` });
     }
   }
 
   const reminder = (r: Reminder, day: string, projectedRepeat: boolean) => {
     const t = timeOf(r.remind_at);
-    push({ key: `r${r.id}${day}`, kind: "reminder", day, title: r.title, start: t, end: null, allDay: false, business_id: r.business_id, href: `/office/schedule/reminder/${r.id}`, repeat: r.recurrence !== "none", projected: projectedRepeat });
+    push({ id: r.id, key: `r${r.id}${day}`, kind: "reminder", day, title: r.title, start: t, end: null, allDay: false, business_id: r.business_id, href: `/office/schedule/reminder/${r.id}`, repeat: r.recurrence !== "none", projected: projectedRepeat, movable: !projectedRepeat });
   };
   for (const r of data.reminders) reminder(r, dayOf(r.remind_at), false);
   for (const r of data.repeatReminders) for (const day of projected(dayOf(r.remind_at), r.recurrence, start, end)) reminder(r, day, true);
 
   const task = (t: Task, day: string, projectedRepeat: boolean) =>
-    push({ key: `t${t.id}${day}`, kind: "task", day, title: t.title, start: null, end: null, allDay: true, business_id: t.business_id, href: `/office/schedule/task/${t.id}`, repeat: t.recurrence !== "none", projected: projectedRepeat });
+    push({ id: t.id, key: `t${t.id}${day}`, kind: "task", day, title: t.title, start: null, end: null, allDay: true, business_id: t.business_id, href: `/office/schedule/task/${t.id}`, repeat: t.recurrence !== "none", projected: projectedRepeat, movable: !projectedRepeat });
   for (const t of data.tasks) if (t.due_on) task(t, t.due_on, false);
   for (const t of data.repeatTasks) if (t.due_on) for (const day of projected(t.due_on, t.recurrence, start, end)) task(t, day, true);
 

@@ -1,7 +1,8 @@
 // Google Calendar for the Office calendar.
 // GET ?start=YYYY-MM-DD[&end=YYYY-MM-DD] (end exclusive, default start+7, at most 62 days) as a signed-in admin.
 // POST { summary, date, start: "HH:MM", end: "HH:MM", location?, description? } creates an event in the Office time zone.
-import { createEvent, listEventsBetween } from "../../../lib/integrations/google";
+// PATCH { id, date, start, end, endDate?, notify? } moves a timed event; { id, allDay: true, date, days, notify? } an all-day one.
+import { createEvent, listEventsBetween, moveEvent } from "../../../lib/integrations/google";
 import { errorResponse, HttpError, readJson } from "../../../lib/integrations/server";
 import { addDays, localTime, officeDate, tzOffset, requireOffice, WORK, OFFICE_TZ } from "../../../lib/office/server";
 
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
         return {
           id: e.id, day, endDay: endDay < day ? day : endDay, summary: e.summary, allDay,
           start: allDay ? "" : localTime(e.start), end: allDay ? "" : localTime(e.end || e.start),
-          htmlLink: e.htmlLink, location: e.location || null,
+          htmlLink: e.htmlLink, location: e.location || null, guests: e.guests || 0,
         };
       });
       return Response.json({ events, note: null });
@@ -56,6 +57,29 @@ export async function POST(request: Request) {
       description: body.description,
     });
     return Response.json({ event });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const user = await requireOffice(request, WORK);
+    const body = await readJson<{ id?: string; date?: string; start?: string; end?: string; endDate?: string; allDay?: boolean; days?: number; notify?: boolean }>(request);
+    const id = String(body.id || "");
+    const date = String(body.date || "");
+    if (!id) throw new HttpError(400, "Which event? Give its id.");
+    if (!DATE.test(date)) throw new HttpError(400, "date must look like 2026-11-23.");
+    const notify = body.notify === true;
+    if (body.allDay) {
+      const days = Math.min(Math.max(Math.round(Number(body.days) || 1), 1), 366);
+      return Response.json({ event: await moveEvent(user, id, { startDate: date, endDate: addDays(date, days) }, notify) });
+    }
+    const start = String(body.start || "");
+    const end = String(body.end || "");
+    const endDate = body.endDate ? String(body.endDate) : date;
+    if (!TIME.test(start) || !TIME.test(end) || !DATE.test(endDate)) throw new HttpError(400, "Give start/end times like 09:30.");
+    return Response.json({ event: await moveEvent(user, id, { start: `${date}T${start}`, end: `${endDate}T${end}`, timeZone: OFFICE_TZ }, notify) });
   } catch (e) {
     return errorResponse(e);
   }

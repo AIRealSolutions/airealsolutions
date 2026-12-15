@@ -7,7 +7,7 @@ import { BizTag, BusinessSelect, ErrorBox } from "../components";
 import { useBusinesses } from "../useBusinesses";
 import { api } from "../../factory/connections/session";
 import {
-  officeDelete, officeInsert, officeRest, officeToday, prettyDateTime, shiftDate,
+  officeDelete, officeInsert, officePatch, officeRest, officeToday, prettyDateTime, shiftDate,
   RECURRENCES, REMINDER_SELECT, TASK_SELECT, type Business, type Recurrence, type Reminder, type Task,
 } from "../lib/client";
 import {
@@ -117,6 +117,56 @@ export default function ScheduleBoard() {
     return c;
   }, [allItems]);
 
+  /** Move an item to a new day (and, for timed items, a new start). Saves at once and rolls back on failure. */
+  const moveItem = useCallback(async (it: Item, day: string, start: string | null) => {
+    if (!it.movable) return;
+    setError("");
+    try {
+      if (it.kind === "task") {
+        if (day === it.day) return;
+        const upd = (list: Task[]) => list.map((t) => (t.id === it.id ? { ...t, due_on: day } : t));
+        setTasks(upd);
+        setRepeating((r) => ({ ...r, tasks: upd(r.tasks) }));
+        await officePatch("office_tasks", `id=eq.${it.id}`, { due_on: day });
+      } else if (it.kind === "reminder") {
+        const t = start ?? it.start ?? "09:00";
+        if (day === it.day && t === it.start) return;
+        const remind_at = officeInstant(day, t);
+        const upd = (list: Reminder[]) => list.map((r) => (r.id === it.id ? { ...r, remind_at } : r));
+        setReminders(upd);
+        setRepeating((r) => ({ ...r, reminders: upd(r.reminders) }));
+        await officePatch("office_reminders", `id=eq.${it.id}`, { remind_at });
+      } else if (it.kind === "event") {
+        let body: object;
+        let change: Partial<CalEvent>;
+        if (it.allDay) {
+          const first = shiftDate(day, -(it.offset || 0));
+          const days = it.days || 1;
+          if (first === shiftDate(it.day, -(it.offset || 0))) return;
+          body = { id: it.id, allDay: true, date: first, days };
+          change = { day: first, endDay: shiftDate(first, days - 1) };
+        } else {
+          const s0 = toMin(start ?? it.start!);
+          const e0 = s0 + (toMin(it.end!) - toMin(it.start!));
+          if (day === it.day && fromMin(s0) === it.start) return;
+          const endDate = e0 >= 1440 ? shiftDate(day, 1) : day;
+          const end = fromMin(e0 % 1440);
+          body = { id: it.id, date: day, start: fromMin(s0), end, endDate };
+          change = { day, endDay: endDate, start: fromMin(s0), end };
+        }
+        let notify = false;
+        if (it.guests) {
+          notify = window.confirm(`“${it.title}” has ${it.guests} guest${it.guests === 1 ? "" : "s"}. Email them the new time?\n\nOK: move and email guests.\nCancel: move without emailing.`);
+        }
+        setEvents((list) => list.map((e) => (e.id === it.id ? { ...e, ...change } : e)));
+        await api("/api/office/schedule", { method: "PATCH", body: JSON.stringify({ ...body, notify }) });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? `Could not move “${it.title}”: ${e.message}` : "Could not move that item.");
+      await load();
+    }
+  }, [load]);
+
   const go = useCallback((dir: 1 | -1) => setAnchor((a) => stepFor(view, a, dir)), [view]);
   const openDay = (day: string) => { setAnchor(day); setView("day"); };
   const newItem = useCallback((date: string, start = "09:00", end = "10:00") => {
@@ -167,7 +217,7 @@ export default function ScheduleBoard() {
         <div>
           <span className="product-tag">Run</span>
           <h1>Calendar</h1>
-          <p>Google Calendar, time blocks, reminders and tasks due in one place. Click or drag on an empty slot to add something; click any item to open it with its agent, checklist and focus timer.</p>
+          <p>Google Calendar, time blocks, reminders and tasks due in one place. Click or drag on an empty slot to add something, drag an item to move it, and click any item to open it with its agent, checklist and focus timer.</p>
         </div>
         <div className={styles.headerActions}>
           <button className="button" onClick={pullSteps} disabled={pulling} title="Read progress.md in each business's GitHub repo and add its next steps as tasks">{pulling ? "Reading repos…" : "Pull next steps"}</button>
@@ -237,9 +287,9 @@ export default function ScheduleBoard() {
 
         <div>
           {(view === "day" || view === "week") && (
-            <TimeGrid days={range.days} items={visible} today={today} nowMin={nowMin} colorOf={colorOf} rangeKey={`${view}${range.start}`} loading={loading} onOpenDay={openDay} onCreate={newItem} />
+            <TimeGrid days={range.days} items={visible} today={today} nowMin={nowMin} colorOf={colorOf} rangeKey={`${view}${range.start}`} loading={loading} onOpenDay={openDay} onCreate={newItem} onMove={moveItem} />
           )}
-          {view === "month" && <MonthGrid days={range.days} month={anchor.slice(0, 7)} items={visible} today={today} colorOf={colorOf} onOpenDay={openDay} onCreate={newItem} />}
+          {view === "month" && <MonthGrid days={range.days} month={anchor.slice(0, 7)} items={visible} today={today} colorOf={colorOf} onOpenDay={openDay} onCreate={newItem} onMove={moveItem} />}
           {view === "agenda" && <Agenda days={range.days} items={visible} today={today} colorOf={colorOf} byId={byId} onOpenDay={openDay} />}
         </div>
       </div>
@@ -305,11 +355,39 @@ function MiniMonth({ anchor, today, range, busy, onPick }: {
 
 /* ------------------------------------------------------------------ day / week grid */
 
-function Chip({ it, colorOf, showTime = false }: { it: Item; colorOf: (id: string | null) => string | null; showTime?: boolean }) {
+/** Native drag-and-drop for chips (all-day row and month cells). */
+function useChipDrag(onMove: (it: Item, day: string, start: string | null) => void, accepts: (it: Item) => boolean = () => true) {
+  const dragged = useRef<Item | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const source = (it: Item) => (it.movable ? {
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => { dragged.current = it; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.title); },
+    onDragEnd: () => { dragged.current = null; setOver(null); },
+  } : { draggable: false });
+  const target = (day: string) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragged.current || !accepts(dragged.current)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      if (over !== day) setOver(day);
+    },
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((o) => (o === day ? null : o)); },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      const it = dragged.current;
+      dragged.current = null;
+      setOver(null);
+      if (it && accepts(it)) onMove(it, day, null);
+    },
+  });
+  return { source, target, over };
+}
+
+function Chip({ it, colorOf, showTime = false, drag }: { it: Item; colorOf: (id: string | null) => string | null; showTime?: boolean; drag?: object }) {
   const c = colorOf(it.business_id);
   return (
-    <a href={it.href} className={`${cal.chip} ${cal[`k_${it.kind}`]}`} style={it.projected ? { opacity: 0.65 } : undefined}
-      title={`${it.title}${it.start ? ` · ${span(it.start, it.end)}` : ""}${it.location ? ` · ${it.location}` : ""}${it.projected ? " · repeats" : ""}`}>
+    <a href={it.href} {...(drag || { draggable: false })} className={`${cal.chip} ${cal[`k_${it.kind}`]} ${it.movable && drag ? cal.grab : ""}`} style={it.projected ? { opacity: 0.65 } : undefined}
+      title={`${it.title}${it.start ? ` · ${span(it.start, it.end)}` : ""}${it.location ? ` · ${it.location}` : ""}${it.projected ? " · repeats" : it.movable && drag ? " · drag to move" : ""}`}>
       {c && <i className={cal.bizDot} style={{ background: c }} />}
       {showTime && it.start && <span className={cal.chipTime}>{twelve(it.start)}</span>}
       {it.kind === "reminder" ? "⏰ " : it.kind === "task" ? "☐ " : ""}{it.title}{it.repeat ? " ↻" : ""}
@@ -317,11 +395,57 @@ function Chip({ it, colorOf, showTime = false }: { it: Item; colorOf: (id: strin
   );
 }
 
-function TimeGrid({ days, items, today, nowMin, colorOf, rangeKey, loading, onOpenDay, onCreate }: {
+type Moving = { it: Item; dur: number; s0: number; x0: number; y0: number; idx0: number; s: number; idx: number; moved: boolean };
+
+function TimeGrid({ days, items, today, nowMin, colorOf, rangeKey, loading, onOpenDay, onCreate, onMove }: {
   days: string[]; items: Map<string, Item[]>; today: string; nowMin: number; colorOf: (id: string | null) => string | null;
   rangeKey: string; loading: boolean; onOpenDay: (d: string) => void; onCreate: (date: string, start: string, end: string) => void;
+  onMove: (it: Item, day: string, start: string | null) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [moving, setMoving] = useState<Moving | null>(null);
+  const suppressClick = useRef(false);
+  const chips = useChipDrag(onMove, (it) => it.allDay);
+
+  // Esc cancels a move in progress.
+  useEffect(() => {
+    if (!moving) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { suppressClick.current = true; setMoving(null); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [moving]);
+
+  const colAt = (clientX: number) => {
+    const r = body.current!.getBoundingClientRect();
+    const w = (r.width - 56) / days.length;
+    return Math.max(0, Math.min(days.length - 1, Math.floor((clientX - r.left - 56) / w)));
+  };
+  const startMove = (it: Item, s: number, e: number) => (ev: React.PointerEvent<HTMLAnchorElement>) => {
+    if (!it.movable || ev.button !== 0 || ev.pointerType === "touch") return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.currentTarget.setPointerCapture(ev.pointerId);
+    const idx = days.indexOf(it.day);
+    setMoving({ it, dur: e - s, s0: s, x0: ev.clientX, y0: ev.clientY, idx0: idx, s, idx, moved: false });
+  };
+  const dragMove = (ev: React.PointerEvent<HTMLAnchorElement>) => {
+    if (!moving) return;
+    const dy = ev.clientY - moving.y0, dx = ev.clientX - moving.x0;
+    const moved = moving.moved || Math.abs(dy) > 4 || Math.abs(dx) > 4;
+    const s = Math.max(0, Math.min(1440 - moving.dur, moving.s0 + Math.round((dy / HOUR) * 4) * 15));
+    const idx = days.length > 1 ? colAt(ev.clientX) : moving.idx0;
+    if (s !== moving.s || idx !== moving.idx || moved !== moving.moved) setMoving({ ...moving, s, idx, moved });
+  };
+  const endMove = () => {
+    if (!moving) return;
+    const m = moving;
+    setMoving(null);
+    if (!m.moved) return;
+    suppressClick.current = true;
+    if (m.s !== m.s0 || m.idx !== m.idx0) onMove(m.it, days[m.idx], fromMin(m.s));
+  };
+  const swallowClick = (ev: React.MouseEvent) => { if (suppressClick.current) { ev.preventDefault(); suppressClick.current = false; } };
   const [drag, setDrag] = useState<{ day: string; a: number; b: number; moved: boolean } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const scrolledFor = useRef("");
@@ -381,8 +505,8 @@ function TimeGrid({ days, items, today, nowMin, colorOf, rangeKey, loading, onOp
           {days.map((day) => {
             const list = (items.get(day) || []).filter((i) => i.allDay);
             return (
-              <div key={day} className={cal.allDayCell}>
-                {list.slice(0, allDayMax).map((it) => <Chip key={it.key} it={it} colorOf={colorOf} />)}
+              <div key={day} className={`${cal.allDayCell} ${chips.over === day ? cal.dropOver : ""}`} {...chips.target(day)}>
+                {list.slice(0, allDayMax).map((it) => <Chip key={it.key} it={it} colorOf={colorOf} drag={chips.source(it)} />)}
                 {list.length > allDayMax && <button className={cal.chipMore} onClick={() => setExpanded(true)}>+{list.length - allDayMax} more</button>}
                 {expanded && list.length > 3 && <button className={cal.chipMore} onClick={() => setExpanded(false)}>Show less</button>}
               </div>
@@ -391,7 +515,7 @@ function TimeGrid({ days, items, today, nowMin, colorOf, rangeKey, loading, onOp
         </div>
       )}
       <div className={cal.scroller} ref={scroller}>
-        <div className={cal.gridBody} style={{ height: HOUR * 24 }}>
+        <div className={cal.gridBody} style={{ height: HOUR * 24 }} ref={body}>
           <div className={cal.gutter}>
             {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
               <span key={h} className={cal.hourLabel} style={{ top: h * HOUR }}>{twelve(`${h}:00`)}</span>
@@ -422,10 +546,13 @@ function TimeGrid({ days, items, today, nowMin, colorOf, rangeKey, loading, onOp
                   const short = h < 34;
                   const c = colorOf(it.business_id);
                   const w = 100 / cols;
+                  const isMoving = moving?.moved && moving.it.key === it.key;
                   return (
-                    <a key={it.key} href={it.href} className={`${cal.evt} ${cal[`k_${it.kind}`]}`}
-                      style={{ top: (s / 60) * HOUR + 1, height: h - 2, left: `calc(${col * w}% + 2px)`, width: `calc(${w}% - 4px)`, opacity: it.projected ? 0.65 : 1 }}
-                      title={`${it.title} · ${span(it.start, it.end)}${it.location ? ` · ${it.location}` : ""}${it.projected ? " · repeats" : ""}`}>
+                    <a key={it.key} href={it.href} draggable={false}
+                      className={`${cal.evt} ${cal[`k_${it.kind}`]} ${it.movable ? cal.grab : ""} ${isMoving ? cal.movingSrc : ""}`}
+                      style={{ top: (s / 60) * HOUR + 1, height: h - 2, left: `calc(${col * w}% + 2px)`, width: `calc(${w}% - 4px)`, opacity: it.projected ? 0.65 : undefined }}
+                      onPointerDown={startMove(it, s, e)} onPointerMove={dragMove} onPointerUp={endMove} onPointerCancel={() => setMoving(null)} onClick={swallowClick}
+                      title={`${it.title} · ${span(it.start, it.end)}${it.location ? ` · ${it.location}` : ""}${it.projected ? " · repeats" : it.movable ? " · drag to move" : ""}`}>
                       {short ? (
                         <span className={cal.evtShort}><time>{twelve(it.start!)}</time><strong>{c && <i className={cal.bizDot} style={{ background: c }} />}{it.kind === "reminder" ? "⏰ " : ""}{it.title}{it.repeat ? " ↻" : ""}</strong></span>
                       ) : (
@@ -438,6 +565,13 @@ function TimeGrid({ days, items, today, nowMin, colorOf, rangeKey, loading, onOp
                     </a>
                   );
                 })}
+                {moving?.moved && days[moving.idx] === day && (
+                  <div className={`${cal.evt} ${cal.ghost} ${cal[`k_${moving.it.kind}`]}`}
+                    style={{ top: (moving.s / 60) * HOUR + 1, height: Math.max((moving.dur / 60) * HOUR - 2, 18), left: 2, right: 2 }}>
+                    <strong>{moving.it.kind === "reminder" ? "⏰ " : ""}{moving.it.title}</strong>
+                    <time>{moving.it.end ? `${twelve(fromMin(moving.s))}–${twelve(fromMin(moving.s + moving.dur))}` : twelve(fromMin(moving.s))}</time>
+                  </div>
+                )}
                 {day === today && <div className={cal.nowLine} style={{ top: (nowMin / 60) * HOUR }} />}
                 {drag && drag.day === day && drag.moved && (
                   <div className={cal.draft} style={{ top: (Math.min(drag.a, drag.b) / 60) * HOUR, height: (Math.abs(drag.b - drag.a) / 60) * HOUR }}>
@@ -455,10 +589,11 @@ function TimeGrid({ days, items, today, nowMin, colorOf, rangeKey, loading, onOp
 
 /* ------------------------------------------------------------------ month */
 
-function MonthGrid({ days, month, items, today, colorOf, onOpenDay, onCreate }: {
+function MonthGrid({ days, month, items, today, colorOf, onOpenDay, onCreate, onMove }: {
   days: string[]; month: string; items: Map<string, Item[]>; today: string; colorOf: (id: string | null) => string | null;
-  onOpenDay: (d: string) => void; onCreate: (date: string) => void;
+  onOpenDay: (d: string) => void; onCreate: (date: string) => void; onMove: (it: Item, day: string, start: string | null) => void;
 }) {
+  const chips = useChipDrag(onMove);
   const weeks = Array.from({ length: 6 }, (_, w) => days.slice(w * 7, w * 7 + 7));
   return (
     <div className={cal.month}>
@@ -470,10 +605,11 @@ function MonthGrid({ days, month, items, today, colorOf, onOpenDay, onCreate }: 
             const cls = [cal.cell];
             if (day.slice(0, 7) !== month) cls.push(cal.cellOut);
             if (day === today) cls.push(cal.cellToday);
+            if (chips.over === day) cls.push(cal.dropOver);
             return (
-              <div key={day} className={cls.join(" ")} onClick={(e) => { if (e.target === e.currentTarget) onCreate(day); }} title="Click an empty spot to add">
+              <div key={day} className={cls.join(" ")} {...chips.target(day)} onClick={(e) => { if (e.target === e.currentTarget) onCreate(day); }} title="Click an empty spot to add">
                 <button className={cal.cellNum} onClick={() => onOpenDay(day)} aria-label={`Open ${fmt(day, { month: "long", day: "numeric" })}`}>{Number(day.slice(8))}</button>
-                {list.slice(0, 3).map((it) => <Chip key={it.key} it={it} colorOf={colorOf} showTime />)}
+                {list.slice(0, 3).map((it) => <Chip key={it.key} it={it} colorOf={colorOf} showTime drag={chips.source(it)} />)}
                 {list.length > 3 && <button className={cal.chipMore} onClick={() => onOpenDay(day)}>+{list.length - 3} more</button>}
               </div>
             );
