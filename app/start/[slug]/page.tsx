@@ -6,6 +6,7 @@ import { bySlug, INDUSTRIES, slugOf, startPath, wizardPath } from "../../lib/onb
 import ShareBox from "../_components/ShareBox";
 import AgentFace from "../../lib/onboarding/AgentFace";
 import { shareCopy } from "../../lib/onboarding/share";
+import { abs, breadcrumbJsonLd, ldJson, LLM_LINKS, ORG_ID } from "../../lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: { absolute: title },
     description,
-    alternates: { canonical: startPath(d.code) },
+    alternates: { canonical: startPath(d.code), types: LLM_LINKS },
     openGraph: { title, description, url: startPath(d.code), type: "website", siteName: "AI Real Solutions" },
     twitter: { card: "summary_large_image", title, description },
   };
@@ -41,8 +42,24 @@ export default async function StartPage({ params }: Props) {
   const share = shareCopy(d);
   const shareText = share.text;
 
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: `${d.agent.name}: ${d.name} AI agent`,
+      serviceType: `${d.name} AI agent`,
+      description: `${share.description} ${d.agent.bio}`,
+      url: abs(startPath(d.code)),
+      provider: { "@id": ORG_ID },
+      audience: { "@type": personal ? "PeopleAudience" : "BusinessAudience", audienceType: d.who },
+      offers: { "@type": "AggregateOffer", lowPrice: (d.plan.monthly_price_cents / 100).toFixed(0), priceCurrency: "USD", description: `${d.plan.name} plan, billed monthly. Free to start.`, url: abs(start) },
+    },
+    breadcrumbJsonLd([["Start", "/start"], [d.name, startPath(d.code)]]),
+  ];
+
   return (
     <div className="themed" style={theme}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }} />
       <section className="ob-hero">
         <div className="wrap hero-grid">
           <div>

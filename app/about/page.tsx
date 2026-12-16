@@ -1,8 +1,9 @@
-export const metadata = {
-  title: "About | AI Real Solutions",
-  description:
-    "AI Real Solutions builds practical AI-assisted software, automations, civic technology, and communication systems around real operational needs.",
-};
+import { pageMetadata } from "../lib/seo";
+export const metadata = pageMetadata({
+  title: "About Us",
+  description: "AI Real Solutions is a North Carolina company that builds practical AI agents, software, automations and civic technology around real operational needs for businesses, governments and communities.",
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (

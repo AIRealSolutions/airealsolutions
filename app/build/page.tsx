@@ -1,9 +1,11 @@
+import { pageMetadata } from "../lib/seo";
 import ProjectBuilder from "./ProjectBuilder";
 
-export const metadata = {
-  title: "Build Your Software | AI Real Solutions",
-  description: "Turn a business problem or software idea into a structured, build-ready brief with AI Real Solutions.",
-};
+export const metadata = pageMetadata({
+  title: "Build Your Software",
+  description: "Turn a business problem or software idea into a structured, build-ready brief with AI Real Solutions, then watch the Factory build it.",
+  path: "/build",
+});
 
 export default function BuildPage() {
   return (

@@ -1,14 +1,29 @@
 import type { MetadataRoute } from "next";
 import { PRODUCTS } from "./lib/products/catalog";
 import { INDUSTRIES, startPath } from "./lib/onboarding/industries";
+import { abs } from "./lib/seo";
+
+type Entry = [path: string, priority: number, changeFrequency: "daily" | "weekly" | "monthly"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ["", "/start", ...INDUSTRIES.map((d) => startPath(d.code)), "/services", "/products", ...PRODUCTS.map((p) => `/${p.slug}`), "/about", "/contact", "/build", "/recycling", "/onboarding", "/factory", "/golf", "/golf/leaderboard", "/site-map"];
-
-  return routes.map((route, index) => ({
-    url: `https://airealsolutions.com${route}`,
-    lastModified: new Date(),
-    changeFrequency: "weekly" as const,
-    priority: index === 0 ? 1 : route.startsWith("/start") || route === "/build" ? 0.95 : route === "/factory" ? 0.9 : 0.8,
-  }));
+  // Generated at build time, so this is the date of the last deploy.
+  const lastModified = new Date();
+  const entries: Entry[] = [
+    ["/", 1, "weekly"],
+    ["/products", 0.9, "weekly"],
+    ["/services", 0.9, "monthly"],
+    ["/start", 0.9, "weekly"],
+    ...PRODUCTS.map((p): Entry => [`/${p.slug}`, 0.85, "monthly"]),
+    ...INDUSTRIES.map((d): Entry => [startPath(d.code), 0.8, "monthly"]),
+    ["/build", 0.8, "monthly"],
+    ["/onboarding", 0.7, "monthly"],
+    ["/recycling", 0.7, "monthly"],
+    ["/factory", 0.6, "daily"],
+    ["/about", 0.6, "monthly"],
+    ["/contact", 0.7, "monthly"],
+    ["/site-map", 0.4, "monthly"],
+    ["/golf", 0.3, "monthly"],
+    ["/golf/leaderboard", 0.3, "daily"],
+  ];
+  return entries.map(([path, priority, changeFrequency]) => ({ url: abs(path), lastModified, changeFrequency, priority }));
 }

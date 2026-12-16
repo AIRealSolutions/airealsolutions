@@ -1,9 +1,11 @@
+import { abs, breadcrumbJsonLd, ldJson, pageMetadata } from "../lib/seo";
 import { AGENT_PRODUCTS, SOFTWARE_PRODUCTS } from "../lib/products/catalog";
 
-export const metadata = {
-  title: "Products",
-  description: "Explore AI Real Solutions software products and automation systems for business, government, real estate, production, and community organizations.",
-};
+export const metadata = pageMetadata({
+  title: "Products — AI Agents & Software",
+  description: "Explore AI Real Solutions products: specialist AI agents for small businesses and software for local government, campaigns, real estate, cemeteries, parades, sign shops and more.",
+  path: "/products",
+});
 
 const categories = [
   { name: "Automation Systems", text: "Reusable agents, triggers, approvals, notifications, document flows, scheduled work, data synchronization, and human-in-the-loop processes. Automation is a product category of its own and a capability that can be embedded into every other product." },
@@ -12,8 +14,20 @@ const categories = [
   { name: "Real Estate Technology", text: "Property discovery, lead generation, buyer and seller workflows, alerts, marketing, transaction support, and specialized housing programs." },
 ];
 
+const productsJsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "AI Real Solutions products",
+    numberOfItems: SOFTWARE_PRODUCTS.length + AGENT_PRODUCTS.length,
+    itemListElement: [...SOFTWARE_PRODUCTS, ...AGENT_PRODUCTS].map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.name, url: abs(`/${p.slug}`) })),
+  },
+  breadcrumbJsonLd([["Products", "/products"]]),
+];
+
 export default function ProductsPage() {
   return <main>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(productsJsonLd) }} />
     <header className="site-header"><a className="brand" href="/" aria-label="AI Real Solutions home"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span><span>Real Solutions</span></a><nav aria-label="Primary navigation"><a href="/services">Services</a><a href="/products">Products</a><a href="/factory">Factory</a><a href="/about">About</a><a href="/login">Login</a><a className="nav-cta" href="/build">Start a Build</a></nav></header>
     <section className="page-hero"><p className="eyebrow">Product Studio + Automation Factory</p><h1>Software that does the work, not just stores the information.</h1><p>AI Real Solutions builds focused software products and reusable automation systems. A product may stand alone, or the factory can combine software, AI, integrations, triggers, approvals, and scheduled workflows into a customer-specific operating system.</p></section>
     <section className="section product-category-section"><div className="section-heading"><p className="eyebrow">Product scheme</p><h2>Four connected product families.</h2><p>Automation sits beside our vertical products and also runs through them. The goal is to remove repetitive work while keeping people in control of important decisions.</p></div><div className="architecture-grid">{categories.map((c,i)=><div key={c.name}><span>0{i+1}</span><strong>{c.name}</strong><p>{c.text}</p></div>)}</div></section>

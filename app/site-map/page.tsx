@@ -1,10 +1,12 @@
+import { pageMetadata } from "../lib/seo";
 import { SOFTWARE_PRODUCTS, AGENT_PRODUCTS } from "../lib/products/catalog";
 import { PERSONAL, SPECIALIZED, startPath } from "../lib/onboarding/industries";
 
-export const metadata = {
-  title: "Site Map | AI Real Solutions",
+export const metadata = pageMetadata({
+  title: "Site Map",
   description: "Every public page on AI Real Solutions: services, software products, AI agents, onboarding and tools.",
-};
+  path: "/site-map",
+});
 
 type Link = { href: string; label: string };
 type Group = { title: string; intro: string; links: Link[] };

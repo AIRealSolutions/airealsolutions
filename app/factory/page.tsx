@@ -1,3 +1,4 @@
+import { pageMetadata } from "../lib/seo";
 const stages=["Discovery","Architecture","Prototype","Testing","Production"];
 const supabaseUrl="https://xqdsmbyealtammgmpsqe.supabase.co";
 const publishableKey="sb_publishable_78q5LVudkA7u2hqsecLmAw_br2XlkUB";
@@ -25,7 +26,7 @@ async function getProjects():Promise<FactoryProject[]>{
   }
 }
 
-export const metadata={title:"Software Factory | AI Real Solutions",description:"AI Real Solutions' working software and automation portfolio, managed from discovery through production."};
+export const metadata=pageMetadata({title:"Software Factory",description:"AI Real Solutions' working software and automation portfolio, managed from discovery through production.",path:"/factory"});
 
 export default async function FactoryPage(){
   const projects=await getProjects();

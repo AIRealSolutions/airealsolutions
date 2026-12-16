@@ -1,8 +1,9 @@
-export const metadata = {
-  title: "Services | AI Real Solutions",
-  description:
-    "AI automation, application development, civic technology, marketing, public relations, procurement support, and workflow consulting.",
-};
+import { breadcrumbJsonLd, ldJson, ORG_ID, pageMetadata, SITE } from "../lib/seo";
+export const metadata = pageMetadata({
+  title: "AI, Software & Automation Services",
+  description: "AI automation, custom application development, civic and government technology, marketing, public relations, procurement support and AI workflow consulting from AI Real Solutions.",
+  path: "/services",
+});
 
 const services = [
   {
@@ -37,9 +38,24 @@ const services = [
   },
 ];
 
+const servicesJsonLd = [
+  ...services.map((s) => ({
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: s.title,
+    serviceType: s.title,
+    description: s.body,
+    provider: { "@id": ORG_ID },
+    areaServed: SITE.areaServed.map((name) => ({ "@type": "Place", name })),
+    hasOfferCatalog: { "@type": "OfferCatalog", name: s.title, itemListElement: s.examples.map((e) => ({ "@type": "Offer", itemOffered: { "@type": "Service", name: e } })) },
+  })),
+  breadcrumbJsonLd([["Services", "/services"]]),
+];
+
 export default function ServicesPage() {
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(servicesJsonLd) }} />
       <header className="site-header">
         <a className="brand" href="/" aria-label="AI Real Solutions home"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span><span>Real Solutions</span></a>
         <nav aria-label="Primary navigation">
