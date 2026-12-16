@@ -705,7 +705,12 @@ function QuickAdd({ draft, setDraft, businesses, calendarReady, onClose, onSaved
   const placeholder = k === "event" ? "Showing at 123 Main St" : k === "reminder" ? "Call the lender back" : k === "task" ? "Write the listing description" : "Deep work (optional)";
   return (
     <dialog ref={ref} className={cal.dialog} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
-      <form onSubmit={save}>
+      <form onSubmit={save} onKeyDown={(e) => {
+        // Only an explicit Save (button or Ctrl/Cmd+Enter) adds the entry; a stray Enter in any field never does.
+        if (e.key !== "Enter" || (e.target as HTMLElement).tagName === "BUTTON") return;
+        e.preventDefault();
+        if ((e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) e.currentTarget.requestSubmit();
+      }}>
         <h3>Add to {fmt(draft.date, { weekday: "long", month: "short", day: "numeric" })}</h3>
         <div className={cal.kinds} role="group" aria-label="Type">
           {KINDS.map((x) => (
@@ -716,7 +721,10 @@ function QuickAdd({ draft, setDraft, businesses, calendarReady, onClose, onSaved
             </button>
           ))}
         </div>
-        <input className={cal.titleInput} autoFocus value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder={placeholder} aria-label="Title" />
+        {/* A wrapping text box, not a one-line input: Enter (or a phone's return/Go key) no longer saves a
+            half-typed entry, and long titles stay fully visible. Save with the button or Ctrl/Cmd+Enter. */}
+        <textarea className={cal.titleInput} autoFocus rows={2} value={draft.title}
+          onChange={(e) => set({ title: e.target.value.replace(/\r?\n/g, " ") })} placeholder={placeholder} aria-label="Title" />
         <div className={k === "reminder" ? cal.row2 : cal.row3}>
           <label>Date<input type="date" value={draft.date} onChange={(e) => e.target.value && set({ date: e.target.value })} required /></label>
           <label>{k === "reminder" ? "At" : k === "task" ? "Work from" : "From"}<input type="time" value={draft.start} onChange={(e) => set({ start: e.target.value })} required /></label>
