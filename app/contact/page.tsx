@@ -1,10 +1,11 @@
+import { pageMetadata } from "../lib/seo";
 import ContactForm from "./ContactForm";
 
-export const metadata = {
-  title: "Contact | AI Real Solutions",
-  description:
-    "Start a conversation with AI Real Solutions about automation, software development, civic technology, AI workflows, marketing, or public-sector projects.",
-};
+export const metadata = pageMetadata({
+  title: "Contact Us — Start a Project",
+  description: "Talk with AI Real Solutions about AI agents, automation, custom software, civic technology, AI workflows, marketing or a public-sector project. Free consultation and demos.",
+  path: "/contact",
+});
 
 export default function ContactPage() {
   return (

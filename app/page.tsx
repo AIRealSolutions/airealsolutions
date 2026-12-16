@@ -3,6 +3,29 @@ import { FACTORY_MANAGER } from "./lib/onboarding/catalog-data";
 import { usd } from "./lib/onboarding/catalog";
 import { getIndustry, PERSONAL, SPECIALIZED, startPath, type IndustryDef } from "./lib/onboarding/industries";
 import AgentFace from "./lib/onboarding/AgentFace";
+import { PRODUCTS } from "./lib/products/catalog";
+import { abs, ldJson, ORG_ID, pageMetadata, SITE } from "./lib/seo";
+
+export const metadata = pageMetadata({
+  title: `${SITE.name} | AI Agents, Software & Automation for Business and Government`,
+  absoluteTitle: true,
+  description: SITE.description,
+  path: "/",
+});
+
+/** What we sell, as a schema.org catalog that search engines and AI agents can read. */
+const homeJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "OfferCatalog",
+  "@id": `${SITE.url}/#catalog`,
+  name: `${SITE.name} products and AI agents`,
+  provider: { "@id": ORG_ID },
+  itemListElement: PRODUCTS.map((p, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    item: { "@type": "SoftwareApplication", name: p.name, applicationCategory: "BusinessApplication", description: p.headline, url: abs(`/${p.slug}`) },
+  })),
+};
 
 const C = FACTORY_MANAGER;
 const BUSINESS = [...SPECIALIZED, getIndustry("general")];
@@ -63,6 +86,7 @@ const products = [
 export default function Home() {
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(homeJsonLd) }} />
       <header className="site-header">
         <a className="brand" href="/" aria-label="AI Real Solutions home">
           <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span>

@@ -2,32 +2,54 @@ import type { Metadata } from "next";
 import "./product-page.css";
 import DemoForm from "./DemoForm";
 import { AGENT_PRODUCTS, getProduct, SOFTWARE_PRODUCTS, type ProductDef } from "./catalog";
+import { abs, breadcrumbJsonLd, ldJson, LLM_LINKS, ORG_ID, SITE } from "../seo";
 
 export function productMetadata(slug: string): Metadata {
   const p = getProduct(slug);
-  const description = `${p.name} by AI Real Solutions. ${p.headline} Request a free demo.`;
+  const title = p.agentName ? p.name : `${p.name} | ${p.category}`;
+  const description = `${p.name} by ${SITE.name}. ${p.headline} Built for ${p.audience.slice(0, 3).join(", ").toLowerCase()}. Request a free demo.`;
+  const images = [{ url: p.image, width: 1200, height: 900, alt: p.name }];
   return {
-    title: p.agentName ? p.name : `${p.name} | ${p.category}`,
+    title,
     description,
-    alternates: { canonical: `/${p.slug}` },
-    openGraph: { title: `${p.name} | ${p.category}`, description, url: `https://airealsolutions.com/${p.slug}`, siteName: "AI Real Solutions", type: "website", images: [{ url: p.image, width: 1200, height: 900, alt: p.name }] },
+    keywords: [p.name, p.category, ...p.audience, ...p.features.map((f) => f.title)],
+    alternates: { canonical: `/${p.slug}`, types: LLM_LINKS },
+    openGraph: { title: `${title} | ${SITE.name}`, description, url: `/${p.slug}`, siteName: SITE.name, locale: "en_US", type: "website", images },
+    twitter: { card: "summary_large_image", title: `${title} | ${SITE.name}`, description, images: [p.image] },
   };
 }
 
+/** "$149/mo" style price, as a number for schema.org offers. */
+const priceNumber = (price?: string) => {
+  const m = price?.replace(/,/g, "").match(/\d+(\.\d+)?/);
+  return m ? m[0] : undefined;
+};
+
 function jsonLd(p: ProductDef) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: p.name,
-    applicationCategory: "BusinessApplication",
-    applicationSubCategory: p.category,
-    operatingSystem: "Web",
-    description: p.intro,
-    url: `https://airealsolutions.com/${p.slug}`,
-    image: `https://airealsolutions.com${p.image}`,
-    provider: { "@type": "Organization", name: "AI Real Solutions", url: "https://airealsolutions.com" },
-    audience: { "@type": "Audience", audienceType: p.audience.join(", ") },
-  };
+  const price = priceNumber(p.price);
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "@id": `${abs(`/${p.slug}`)}#software`,
+      name: p.name,
+      applicationCategory: "BusinessApplication",
+      applicationSubCategory: p.category,
+      operatingSystem: "Web",
+      description: p.intro,
+      url: abs(`/${p.slug}`),
+      image: abs(p.image),
+      featureList: p.features.map((f) => `${f.title}: ${f.text}`),
+      provider: { "@id": ORG_ID },
+      publisher: { "@id": ORG_ID },
+      audience: p.audience.map((a) => ({ "@type": "BusinessAudience", audienceType: a })),
+      ...(p.liveUrl?.startsWith("http") ? { sameAs: p.liveUrl } : {}),
+      ...(price
+        ? { offers: { "@type": "AggregateOffer", lowPrice: price, priceCurrency: "USD", description: `${p.price}, billed monthly`, url: abs(p.liveUrl ?? `/${p.slug}`), availability: "https://schema.org/InStock" } }
+        : {}),
+    },
+    breadcrumbJsonLd([["Products", "/products"], [p.name, `/${p.slug}`]]),
+  ];
 }
 
 export default function ProductPage({ slug }: { slug: string }) {
@@ -41,7 +63,7 @@ export default function ProductPage({ slug }: { slug: string }) {
 
   return (
     <main className="pp" style={{ "--pc": p.color } as React.CSSProperties}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(p)).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(jsonLd(p)) }} />
       <header className="site-header">
         <a className="brand" href="/" aria-label="AI Real Solutions home"><span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span><span>Real Solutions</span></a>
         <nav aria-label="Primary navigation">

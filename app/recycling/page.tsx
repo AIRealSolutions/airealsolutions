@@ -1,5 +1,13 @@
 import PlanCards from "./_components/PlanCards";
 import { BRAND } from "../lib/recycling/brand";
+import { pageMetadata } from "../lib/seo";
+
+export const metadata = pageMetadata({
+  title: `${BRAND.name} — ${BRAND.tagline}`,
+  absoluteTitle: true,
+  description: "Software for recycling centers and scrap yards: post your prices, answer customers 24/7, win commercial accounts and find better buyers. Design your system in 10 minutes and see a free preview.",
+  path: "/recycling",
+});
 
 const PAINS = [
   "The phone rings all day with \"what's copper today?\"",

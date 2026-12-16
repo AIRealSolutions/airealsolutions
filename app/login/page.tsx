@@ -1,8 +1,9 @@
 import FactoryLogin from "./FactoryLogin";
 
 export const metadata={
-  title:"Factory Login | AI Real Solutions",
-  description:"Sign in to the AI Real Solutions Software + Automation Factory."
+  title:"Factory Login",
+  description:"Sign in to the AI Real Solutions Software + Automation Factory.",
+  robots:{index:false,follow:true}
 };
 
 export default function LoginPage(){

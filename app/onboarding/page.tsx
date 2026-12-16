@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "../lib/seo";
 import { BASIC_ADDONS } from "../lib/onboarding/catalog-data";
 import { usd } from "../lib/onboarding/catalog";
 import { getIndustry, PERSONAL, SPECIALIZED, startPath } from "../lib/onboarding/industries";
 import { BUSINESS_SYSTEMS, SYSTEMS } from "../lib/onboarding/systems";
 
 export const metadata: Metadata = {
+  ...pageMetadata({
+    title: "Industry Onboarding",
+    description: "Custom onboarding for real estate, financial advising, health care, home services, retail, e-commerce and more. AI agents design your scheduling, CRM, marketing, social media, accounting and customer portal, then build a free preview.",
+    path: "/onboarding",
+  }),
   title: "Industry onboarding — scheduling, CRM, marketing, social, accounting & a customer portal",
 };
 
