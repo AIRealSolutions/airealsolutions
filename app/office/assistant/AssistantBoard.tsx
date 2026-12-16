@@ -155,9 +155,13 @@ function Chat({ onActions, actionsVersion }: { onActions: () => void; actionsVer
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(draft); } }}
-            rows={2}
-            placeholder="Message your assistant…  (Enter to send, Shift+Enter for a new line)"
+            // Enter (or a phone's return key) starts a new line instead of sending a half-typed message.
+            // Send with the button or Ctrl/Cmd+Enter.
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (draft.trim()) void send(draft); }
+            }}
+            rows={3}
+            placeholder="Message your assistant…  (Send button or Ctrl/Cmd+Enter to send)"
             disabled={busy}
           />
           <button className="button button-primary" type="submit" disabled={busy || !draft.trim()}>{busy ? "Working…" : "Send"}</button>
