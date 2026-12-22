@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { golfRpc, type Course } from "../lib/api";
 import { currentFix, yardsBetween, type Spot } from "../lib/geo";
+import { matchOsmHoles, type OsmWay } from "../lib/osm";
 import HoleMap from "../HoleMap";
 import styles from "../golf.module.css";
 
@@ -111,7 +112,7 @@ export default function CourseMaps({
     }
   };
 
-  /** Pulls golf holes (OpenStreetMap "golf=hole" lines) near the map and matches them by hole number. */
+  /** Pulls golf holes (OpenStreetMap "golf=hole" lines) near the map and matches them to this course's card. */
   const importOsm = async () => {
     const at = center ?? pins.tee ?? pins.green;
     if (!at) return setNote("Find the course on the map first.");
@@ -120,22 +121,20 @@ export default function CourseMaps({
     try {
       const q = `[out:json][timeout:25];way["golf"="hole"](around:3000,${at[0]},${at[1]});out geom tags;`;
       const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: new URLSearchParams({ data: q }) });
-      const data = (await res.json()) as { elements: { tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] }[] };
-      let n = 0;
-      const next = { ...layout };
-      for (const el of data.elements ?? []) {
-        const ref = Number(el.tags?.ref);
-        const g = el.geometry ?? [];
-        if (!Number.isInteger(ref) || !next[ref] || g.length < 2) continue;
-        next[ref] = { tee: [g[0].lat, g[0].lon], green: [g[g.length - 1].lat, g[g.length - 1].lon] };
-        n++;
+      if (!res.ok) throw new Error(`OpenStreetMap ${res.status}`);
+      const data = (await res.json()) as { elements?: OsmWay[] };
+      const found = matchOsmHoles(course?.holes ?? [], data.elements ?? []);
+      if (found.size) {
+        setLayout((l) => ({ ...l, ...Object.fromEntries(found) }));
+        setDirty(true);
       }
-      setLayout(next);
-      if (n) setDirty(true);
+      const missing = (course?.holes ?? []).filter((h) => !found.has(h.number)).map((h) => h.number);
       setNote(
-        n
-          ? `Imported ${n} hole${n === 1 ? "" : "s"} from OpenStreetMap. Check each one (holes on 27-hole courses can be numbered by nine), then save.`
-          : "OpenStreetMap has no numbered holes here. Place the pins by hand.",
+        found.size
+          ? `Matched ${found.size} hole${found.size === 1 ? "" : "s"} to this card by length, par and order.${
+              missing.length ? ` Place ${missing.join(", ")} by hand.` : ""
+            } Check each hole on the map, then save.`
+          : "OpenStreetMap has no holes here that fit this card. Place the pins by hand.",
       );
     } catch {
       setNote("OpenStreetMap is unavailable right now. Place the pins by hand.");
