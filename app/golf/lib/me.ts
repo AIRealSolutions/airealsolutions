@@ -47,6 +47,9 @@ export async function getMeMessage() {
 
 const base = (url: URL) => ({ httpOnly: true, secure: url.protocol === "https:", sameSite: "lax" as const, path: "/golf" });
 
+/** Where to go after signing in: only a page inside Golf Buddy, otherwise the profile page. */
+export const nextPage = (v: unknown) => (typeof v === "string" && /^\/golf\/(chat|live\/[A-Z0-9]{6})$/.test(v) ? v : "");
+
 export function setMessage(res: NextResponse, url: URL, text: string, error = false) {
   res.cookies.set(ME_MESSAGE_COOKIE, JSON.stringify({ text, error }), { ...base(url), maxAge: 20 });
 }

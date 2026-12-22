@@ -33,6 +33,7 @@ export default async function GolfLayout({ children }: Readonly<{ children: Reac
           <a href="/golf/leaderboard">Leaderboard</a>
           <a href="/golf/players">Players</a>
           <a href="/golf/stats">Stats</a>
+          <a href="/golf/chat">Chat</a>
           <a href="/golf/me">Me</a>
           <a className="nav-cta" href="/golf#games" aria-label="Start a round">
             <span className={styles.longLabel}>Start a round</span>

@@ -1,5 +1,5 @@
 import { getRoster, playerHref } from "../lib/api";
-import { getMe, getMeMessage } from "../lib/me";
+import { getMe, getMeMessage, nextPage } from "../lib/me";
 import { getPin } from "../lib/pin";
 import styles from "../golf.module.css";
 
@@ -8,7 +8,8 @@ export const metadata = {
   description: "Sign in to Golf Buddy to edit your name, nickname, tees and contact details.",
 };
 
-export default async function MePage() {
+export default async function MePage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const next = nextPage((await searchParams).next);
   const [me, message] = await Promise.all([getMe(), getMeMessage()]);
   const notice = message && (
     <p className={message.error ? styles.error : styles.notice} role="status">
@@ -29,6 +30,7 @@ export default async function MePage() {
             </p>
             {notice}
             <form method="post" action="/golf/me/login">
+              {next && <input type="hidden" name="next" value={next} />}
               <label className={styles.field}>
                 <span>Your name</span>
                 {roster.length ? (
