@@ -58,7 +58,6 @@ const POINT_FIELDS: [keyof GolfSettings["games"]["points"]["rules"], string][] =
   ["birdie", "Birdie"],
   ["eagleBonus", "Extra for eagle or better"],
   ["sandSave", "Sandy (sand save)"],
-  ["putt", "Putt"],
   ["closest", "Greenie (closest on par 3s)"],
 ];
 const WOLF_FIELDS: [keyof GolfSettings["games"]["wolf"]["rules"], string][] = [

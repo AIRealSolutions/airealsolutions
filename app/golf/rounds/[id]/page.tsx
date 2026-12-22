@@ -86,8 +86,8 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   const shotsTracked = shotStats.some((s) => s.used > 0);
   const topShots = Math.max(0, ...shotStats.map((s) => s.used));
 
-  // Greenies, sandies and putts by player. Older captain's choice rounds kept sand saves by team, so they have no names.
-  const credited = isPoints && round.holes.some((h) => h.extras?.putts);
+  // Greenies and sandies by player. Older captain's choice rounds kept sand saves by team, so they have no names.
+  const credited = isPoints && round.holes.some((h) => h.extras?.byPlayer);
   const creditCount = (seat: number, key: (typeof CREDITS)[number]["key"]) => round.holes.filter((h) => h.extras?.[key]?.includes(seat)).length;
 
   // GPS: where shots were hit from, measured against the course map. Captain's choice tracks each
@@ -357,7 +357,7 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                       // Captain's choice has one column per team, so name the player who got each credit.
                       const credits = !isPoints
                         ? []
-                        : !ex.putts
+                        : !ex.byPlayer
                           ? [ex.sandSaves?.includes(p.seat) && "Sand"]
                           : CREDITS.map((c) => {
                               const seats = ex[c.key] ?? [];
@@ -368,7 +368,7 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                       const closest = round.players.find((x) => x.seat === ex.closest);
                       const greenie = !isPoints
                         ? false
-                        : ex.putts && scramble
+                        : ex.byPlayer && scramble
                           ? closest?.team === p.team && closest && `${GREENIE}: ${closest.name}`
                           : ex.closest === p.seat && (hasGreenie(h.par) ? GREENIE : "Closest"); // older rounds had it on every hole
                       const notes = [label, ...credits, greenie].filter(Boolean);

@@ -221,7 +221,7 @@ export function dotsHoleCall(ctx: DotsCtx, index: number) {
     `Scores: ${scores}.`,
     `Best ball: ${outcome.bestBall ? `${TEAM_NAMES[outcome.bestBall]} wins it` : "tied"}. Dots this hole: Black Belt ${outcome.teamPoints.black}, White Belt ${outcome.teamPoints.white}.`,
     bonusText ? `Bonus dots: ${bonusText}.` : "",
-    creditText ? `Who gets credit (${ctx.scramble ? "putt = made the putt" : "putt = one-putted"}): ${creditText}.` : "",
+    creditText ? `Who gets credit: ${creditText}.` : "",
     `Team score now: ${teamLine}.`,
     index + 1 === half ? `That's the turn. Front nine: Black Belt ${front.black}, White Belt ${front.white}.` : "",
     nassau.front || nassau.back || nassau.total ? `Nassau bets: front $${nassau.front}, back $${nassau.back}, total $${nassau.total}.` : "",

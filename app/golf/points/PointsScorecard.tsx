@@ -9,7 +9,7 @@ import {
   CREDITS,
   GREENIE,
   hasGreenie,
-  creditHelp,
+  CREDIT_HELP,
   creditsOf,
   nassauOf,
   TEAM_NAMES,
@@ -67,7 +67,6 @@ const DOT_FIELDS: [keyof DotRules, string][] = [
   ["birdie", "Birdie"],
   ["eagleBonus", "Extra for eagle or better"],
   ["sandSave", "Sandy (sand save)"],
-  ["putt", "Putt"],
   ["closest", "Greenie (closest on par 3s)"],
 ];
 type Draft = {
@@ -254,7 +253,7 @@ export default function PointsScorecard({
     const seen = aired.current!.holes;
     draft.holes.forEach((h, idx) => {
       if (!h.done || !h.other?.done || !isPointsHoleComplete(holeInputs[idx])) return;
-      const now = JSON.stringify([h.strokes, h.sandSaves, h.putts, closestOf(h), commentOf(h)]);
+      const now = JSON.stringify([h.strokes, h.sandSaves, closestOf(h), commentOf(h)]);
       if (seen.get(idx) === now) return;
       seen.set(idx, now);
       if (!first) broadcast.holeDone(idx);
@@ -612,7 +611,7 @@ export default function PointsScorecard({
                 points: outcome.points,
                 extras: {
                   sandSaves: h.sandSaves.flatMap((on, seat) => (on ? [seat] : [])),
-                  putts: (h.putts ?? []).flatMap((on, seat) => (on ? [seat] : [])),
+                  byPlayer: true,
                   closest: hasGreenie(h.par) ? h.closest : null,
                   bestBall: outcome.bestBall,
                   teamPoints: outcome.teamPoints,
@@ -895,7 +894,7 @@ export default function PointsScorecard({
             </fieldset>
           ))}
         <p className={styles.holeMeta} style={{ marginTop: 10 }}>
-          {creditHelp(draft.scramble)}
+          {CREDIT_HELP}
         </p>
 
         {theirs && (
