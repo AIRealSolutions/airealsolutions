@@ -10,7 +10,9 @@
 }
 @media (max-width: 620px) {
   .golf .nav {
-    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px 12px;
     font-size: 0.85rem;
   }
   .golf .nav a:first-child {
@@ -764,4 +766,37 @@ a.bannerCard:hover {
   font-weight: 700;
   font-size: 0.78rem;
   white-space: nowrap;
+}
+
+/* Chat */
+.chatList {
+  max-height: 55vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chatMessage {
+  align-self: flex-start;
+  max-width: 88%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 8px 12px;
+  background: #fff;
+}
+.chatMine {
+  align-self: flex-end;
+  background: var(--green-soft);
+}
+.chatMessage small {
+  color: var(--muted);
+}
+.chatMessage small button {
+  margin-left: 8px;
+  font-size: inherit;
+}
+.chatMessage p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
