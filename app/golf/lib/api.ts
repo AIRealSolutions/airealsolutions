@@ -31,6 +31,7 @@ export type SavedHole = {
   comment: string | null;
   extras?: {
     sandSaves?: number[];
+    byPlayer?: boolean; // captain's choice: sandies and greenies name the player (older rounds only had the team)
     closest?: number | null;
     bestBall?: "black" | "white" | null;
     teamPoints?: { black: number; white: number };

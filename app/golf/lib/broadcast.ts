@@ -1,20 +1,15 @@
 // Broadcast mode, shared by the scorekeeper's phone, the listening phones and the announcer route.
 // Client-safe: no secrets here.
 import { golfRpc } from "./api";
+import type { Commentary } from "./commentary";
 import { settleWolf, money } from "./settle";
 import { scoreHole, sides, totals, type HoleInput, type WolfRules } from "./wolf";
-import { TEAM_NAMES, nassauOf, scoreLabel, scorePointsHole, pointsTotals, type PointsHoleInput, type PointsRules, type Team } from "./points";
+import { GREENIE, TEAM_NAMES, creditsOf, nassauOf, scoreLabel, scorePointsHole, pointsTotals, type PointsHoleInput, type PointsRules, type Team } from "./points";
 
 export type Voice = "pbp" | "color" | "desk" | "host";
 export type CallLine = { voice: Voice; text: string };
 export type EventKind = "start" | "hole" | "shout" | "end";
 
-export const VOICE_NAMES: Record<Voice, string> = {
-  pbp: "Chip Callaway",
-  color: "Duke Dawson",
-  desk: "The Stats Desk",
-  host: "Scorekeeper",
-};
 export const VOICE_ROLES: Record<Voice, string> = {
   pbp: "play-by-play",
   color: "color commentary",
@@ -38,6 +33,7 @@ export type BroadcastRequest = {
   standings?: Standings;
   musicUrl?: string;
   noAi?: boolean;
+  style?: Commentary;
 };
 
 export type FeedEvent = {
@@ -46,7 +42,7 @@ export type FeedEvent = {
   hole: number | null;
   headline: string | null;
   lines: CallLine[];
-  data?: { storylines?: string[] } | null;
+  data?: { storylines?: string[]; style?: Commentary } | null;
   audio?: number[]; // lines that have a recorded announcer voice
   at: string;
 };
@@ -170,7 +166,7 @@ export function wolfHoleCall(ctx: WolfCtx, index: number) {
     { voice: "pbp", text: `${headline}. ${result}` },
     { voice: "desk", text: `${leaderAfter?.name ?? ""} leads with ${leaderAfter?.points ?? 0} points.` },
   ];
-  return { facts: lines.filter(Boolean).join("\n"), headline, fallback, standings: after };
+  return { facts: lines.filter(Boolean).join("\n"), key: [scores, pick, result, hole.comment.trim()].join("\n"), headline, fallback, standings: after };
 }
 
 export type DotsCtx = {
@@ -205,6 +201,9 @@ export function dotsHoleCall(ctx: DotsCtx, index: number) {
     .map((n, i) => (outcome.bonuses[i].length ? `${n}: ${outcome.bonuses[i].join(", ")}` : ""))
     .filter(Boolean)
     .join("; ");
+  const creditText = creditsOf(hole, names)
+    .map((c) => `${c.label === GREENIE ? "greenie, closest to the hole" : c.label.toLowerCase()}: ${c.who.join(", ")}`)
+    .join("; ");
   const scores = ctx.scramble
     ? (["black", "white"] as Team[]).map((t) => `${TEAM_NAMES[t]} ${scoreWord(ch.par, hole.strokes[teams.indexOf(t)])}`).join(", ")
     : names.map((n, i) => `${n} (${TEAM_NAMES[teams[i]]}) ${scoreWord(ch.par, hole.strokes[i])}`).join(", ");
@@ -222,6 +221,7 @@ export function dotsHoleCall(ctx: DotsCtx, index: number) {
     `Scores: ${scores}.`,
     `Best ball: ${outcome.bestBall ? `${TEAM_NAMES[outcome.bestBall]} wins it` : "tied"}. Dots this hole: Black Belt ${outcome.teamPoints.black}, White Belt ${outcome.teamPoints.white}.`,
     bonusText ? `Bonus dots: ${bonusText}.` : "",
+    creditText ? `Who gets credit: ${creditText}.` : "",
     `Team score now: ${teamLine}.`,
     index + 1 === half ? `That's the turn. Front nine: Black Belt ${front.black}, White Belt ${front.white}.` : "",
     nassau.front || nassau.back || nassau.total ? `Nassau bets: front $${nassau.front}, back $${nassau.back}, total $${nassau.total}.` : "",
@@ -234,7 +234,13 @@ export function dotsHoleCall(ctx: DotsCtx, index: number) {
     { voice: "pbp", text: `${headline}. ${bonusText ? `${bonusText}. ` : ""}` },
     { voice: "desk", text: `Team score: ${teamLine}.` },
   ];
-  return { facts: lines.filter(Boolean).join("\n"), headline, fallback, standings: after };
+  return {
+    facts: lines.filter(Boolean).join("\n"),
+    key: [scores, bonusText, creditText, hole.comment.trim()].join("\n"),
+    headline,
+    fallback,
+    standings: after,
+  };
 }
 
 export function startFacts(p: { format: "wolf" | "points"; course: string; names: string[]; teams?: Team[]; bet?: number; first?: string }) {

@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Course, GolfSettings } from "../lib/api";
 import { money, settleDots } from "../lib/settle";
 import PostRound from "../PostRound";
 import PlayerPicker from "../PlayerPicker";
 import {
+  CREDITS,
+  GREENIE,
+  hasGreenie,
+  CREDIT_HELP,
+  creditsOf,
   nassauOf,
   TEAM_NAMES,
   TEAMS,
@@ -14,6 +19,7 @@ import {
   pointsTotals,
   scoreLabel,
   scorePointsHole,
+  type CreditKey,
   type PointsHoleInput,
   type Team,
 } from "../lib/points";
@@ -26,9 +32,27 @@ import {
   shotLabel,
   teamStrength,
   type PlayerStat,
-  type ShotLog,
 } from "../lib/skill";
-import { shotYards, type Spot, type SpotLog } from "../lib/geo";
+import {
+  blankEntry,
+  closestClash,
+  closestOf,
+  closeTeamCard,
+  commentOf,
+  foldHole,
+  mergeCard,
+  otherTeam,
+  putSide,
+  saveTeamHole,
+  sideOf,
+  startTeamCard,
+  type HoleEntry,
+  type Split,
+  type TeamCardSetup,
+} from "../lib/teamcard";
+import { useTeamSync } from "./useTeamSync";
+import SplitPanel, { SyncLine } from "./SplitPanel";
+import { shotYards, type Spot } from "../lib/geo";
 import { useGps } from "../lib/useGps";
 import type { MapShot } from "../HoleMap";
 import GpsPanel, { SEAT_COLORS } from "../GpsPanel";
@@ -36,23 +60,14 @@ import { useBroadcast } from "../BroadcastPanel";
 import { dotsHoleCall, dotsStandings, startFacts, type DotsCtx } from "../lib/broadcast";
 import styles from "../golf.module.css";
 
-type HoleEntry = {
-  strokes: (number | null)[];
-  sandSaves: boolean[];
-  closest: number | null;
-  comment: string;
-  shots?: ShotLog; // captain's choice: whose ball the team used, shot by shot
-  spots?: SpotLog; // GPS: where each of those shots was hit from
-  seatSpots?: (Spot | null)[][]; // GPS, regular rounds: each player's own shots, by seat
-};
 type RoundBet = { front: number; back: number; total: number; perDot: number };
 type DotRules = GolfSettings["games"]["points"]["rules"];
 const DOT_FIELDS: [keyof DotRules, string][] = [
   ["bestBall", "Best ball (per hole)"],
   ["birdie", "Birdie"],
   ["eagleBonus", "Extra for eagle or better"],
-  ["sandSave", "Sand save"],
-  ["closest", "Closest to the hole"],
+  ["sandSave", "Sandy (sand save)"],
+  ["closest", "Greenie (closest on par 3s)"],
 ];
 type Draft = {
   scramble?: boolean; // captain's choice: one team score per hole
@@ -66,6 +81,7 @@ type Draft = {
   submittedBy: string;
   holes: HoleEntry[];
   current: number;
+  split?: Split; // each team keeps its own score on its own phone
 };
 
 const STORAGE_KEY = "golfbuddy.points.draft.v1";
@@ -84,6 +100,22 @@ const newDraft = (courseId: number | null): Draft => ({
   current: 0,
 });
 
+/** The other team's phone: the round is already set up, and only their side is entered here. */
+const guestDraft = (code: string, setup: TeamCardSetup, holes: number): Draft => ({
+  phase: "play",
+  courseId: setup.courseId,
+  playedOn: setup.playedOn,
+  players: setup.players,
+  teams: setup.teams,
+  scramble: setup.scramble,
+  rules: setup.rules,
+  bet: setup.bet,
+  submittedBy: "",
+  holes: Array.from({ length: holes }, () => blankEntry(setup.players.length)),
+  current: 0,
+  split: { code, mine: otherTeam(setup.hostTeam), sent: {} },
+});
+
 function TeamTag({ team }: { team: Team }) {
   return <span className={`${styles.teamTag} ${team === "black" ? styles.teamBlack : styles.teamWhite}`}>{TEAM_NAMES[team]}</span>;
 }
@@ -94,16 +126,23 @@ export default function PointsScorecard({
   roster,
   stats = [],
   pin = "",
+  guest,
 }: {
   courses: Course[];
   settings: GolfSettings;
   roster: string[];
   stats?: PlayerStat[];
   pin?: string;
+  guest?: { code: string; setup: TeamCardSetup };
 }) {
+  const storageKey = guest ? `golfbuddy.team.${guest.code}.v1` : STORAGE_KEY;
   const skills = useMemo(() => buildSkills(stats), [stats]);
   const panelRules = settings.games.points.rules;
-  const [draft, setDraft] = useState<Draft>(() => newDraft(courses[0]?.id ?? null));
+  const [draft, setDraft] = useState<Draft>(() =>
+    guest
+      ? guestDraft(guest.code, guest.setup, courses.find((c) => c.id === guest.setup.courseId)?.holes.length ?? 0)
+      : newDraft(courses[0]?.id ?? null),
+  );
   // Dot values: from the control panel unless changed for this round on the setup screen.
   const rules = useMemo(() => ({ ...panelRules, ...draft.rules }), [panelRules, draft.rules]);
   const [loaded, setLoaded] = useState(false);
@@ -111,15 +150,15 @@ export default function PointsScorecard({
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(storageKey);
       if (saved) setDraft(JSON.parse(saved) as Draft);
     } catch {}
     setLoaded(true);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+      localStorage.setItem(storageKey, JSON.stringify(draft));
     } catch {}
   }, [draft, loaded]);
 
@@ -128,7 +167,7 @@ export default function PointsScorecard({
   const captains: Record<Team, number> = { black: teams.indexOf("black"), white: teams.indexOf("white") };
   const n = names.length;
   const holeInputs: PointsHoleInput[] = useMemo(
-    () => draft.holes.map((h, i) => ({ ...h, par: course?.holes[i]?.par ?? 4, teams })),
+    () => draft.holes.map((h, i) => ({ ...h, closest: closestOf(h), par: course?.holes[i]?.par ?? 4, teams })),
     [draft.holes, teams, course],
   );
   const running = useMemo(() => pointsTotals(holeInputs, n, rules), [holeInputs, n, rules]);
@@ -138,13 +177,13 @@ export default function PointsScorecard({
     names,
     teams,
     course: course ?? { name: "", holes: [] },
-    holes: holeInputs.map((h, idx) => ({ ...h, comment: draft.holes[idx]?.comment ?? "" })),
+    holes: holeInputs.map((h, idx) => ({ ...h, comment: draft.holes[idx] ? commentOf(draft.holes[idx]) : "" })),
     rules,
     scramble: draft.scramble,
   });
   const broadcast = useBroadcast({
     format: "points",
-    roundKey: `points|${draft.playedOn}|${draft.courseId}|${names.join(",")}`,
+    roundKey: `${guest ? "guest" : "points"}|${draft.playedOn}|${draft.courseId}|${names.join(",")}`,
     courseName: course?.name ?? "the course",
     players: names,
     pin,
@@ -153,7 +192,79 @@ export default function PointsScorecard({
     holeCall: (idx) => (course && draft.phase !== "setup" ? dotsHoleCall(dotsCtx(), idx) : null),
     finalStandings: () => dotsStandings(dotsCtx()),
   });
+  // Split scoring: this phone keeps one team (`mine`); the other side arrives from the other phone.
+  const split = draft.split ?? null;
+  const patchSplit = (code: string, change: (d: Draft, split: Split) => Partial<Draft> | null) =>
+    setDraft((d) => {
+      const patch = d.split?.code === code ? change(d, d.split) : null;
+      return patch ? { ...d, ...patch } : d;
+    });
+  const sync = useTeamSync({
+    split: loaded ? split : null,
+    holes: draft.holes,
+    teams,
+    pin,
+    onSaved: (code, hole, text) => patchSplit(code, (_, sp) => ({ split: { ...sp, sent: { ...sp.sent, [hole]: text } } })),
+    onCard: (code, card) =>
+      patchSplit(code, (d, sp) => {
+        const merged = mergeCard(d.holes, d.teams, sp, card);
+        return merged && { holes: merged.holes, split: { ...sp, sent: merged.sent } };
+      }),
+  });
+  const startSplit = async (mine: Team) => {
+    if (!course) return;
+    const theirs = otherTeam(mine);
+    const code = await startTeamCard(pin, {
+      courseId: course.id,
+      playedOn: draft.playedOn,
+      players: names,
+      teams,
+      scramble: Boolean(draft.scramble),
+      rules,
+      bet: draft.bet ?? { ...nassauOf(rules), perDot: settings.betPerPoint },
+      hostTeam: mine,
+    });
+    // Holes already on this card: hand the other team its side, keep mine (and the comments) here.
+    const blank = JSON.stringify(sideOf(blankEntry(n), theirs, teams));
+    const seeds = draft.holes.map((h) => ({ ...sideOf(h, theirs, teams), comment: "", done: false }));
+    for (const [hole, side] of seeds.entries()) {
+      if (JSON.stringify(side) !== blank) await saveTeamHole(pin, code, theirs, hole, side);
+    }
+    setDraft((d) => ({
+      ...d,
+      split: { code, mine, sent: {} },
+      holes: d.holes.map((h, k) => putSide(putSide(h, { ...sideOf(h, mine, d.teams), done: false }, mine, d.teams, true), seeds[k], theirs, d.teams, false)),
+    }));
+  };
+  const closeCard = async () => {
+    if (split) await closeTeamCard(pin, split.code);
+  };
+  const stopSplit = () => {
+    closeCard().catch(() => {}); // the other phone may keep a stale card if this fails; this phone has what it needs
+    setDraft((d) => ({ ...d, split: undefined, holes: d.holes.map(foldHole) }));
+  };
+
+  // On one phone a hole goes on air when you leave it. With two phones it waits until both have left it.
+  const aired = useRef<{ code: string; holes: Map<number, string> } | null>(null);
+  useEffect(() => {
+    if (!loaded || guest || !split) return;
+    const first = aired.current?.code !== split.code;
+    if (first) aired.current = { code: split.code, holes: new Map() };
+    const seen = aired.current!.holes;
+    draft.holes.forEach((h, idx) => {
+      if (!h.done || !h.other?.done || !isPointsHoleComplete(holeInputs[idx])) return;
+      const now = JSON.stringify([h.strokes, h.sandSaves, closestOf(h), commentOf(h)]);
+      if (seen.get(idx) === now) return;
+      seen.set(idx, now);
+      if (!first) broadcast.holeDone(idx);
+    });
+  }, [loaded, draft.holes, split?.code]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const goTo = (patch: Partial<Draft>) => {
+    if (draft.phase === "play" && split) {
+      const left = draft.current;
+      return setDraft((d) => ({ ...d, ...patch, holes: d.holes.map((h, k) => (k === left ? { ...h, done: true } : h)) }));
+    }
     if (draft.phase === "play") broadcast.holeDone(draft.current);
     update(patch);
   };
@@ -169,7 +280,7 @@ export default function PointsScorecard({
     return Array.from({ length: count }, (_, k) => list[k] ?? null);
   };
   const updateHole = (index: number, patch: Partial<HoleEntry>) =>
-    setDraft((d) => ({ ...d, holes: d.holes.map((h, i) => (i === index ? { ...h, ...patch } : h)) }));
+    setDraft((d) => ({ ...d, holes: d.holes.map((h, i) => (i === index ? { ...h, ...patch, done: false } : h)) }));
 
   // GPS: live position while turned on (rangefinder + shot marking).
   const gps = useGps();
@@ -209,7 +320,7 @@ export default function PointsScorecard({
         const h = d.holes[index];
         const cap = d.teams.indexOf(team);
         const placed = placeSpot(h.spots?.[team], h.strokes[cap] ?? 0, spot, k);
-        const next = { ...h, strokes: h.strokes.map((v, j) => (j === cap ? placed.strokes : v)), spots: { ...h.spots, [team]: placed.spots } };
+        const next = { ...h, strokes: h.strokes.map((v, j) => (j === cap ? placed.strokes : v)), spots: { ...h.spots, [team]: placed.spots }, done: false };
         return { ...d, holes: d.holes.map((x, j) => (j === index ? next : x)) };
       }),
     );
@@ -221,7 +332,7 @@ export default function PointsScorecard({
         const h = d.holes[index];
         const placed = placeSpot(h.seatSpots?.[seat], h.strokes[seat] ?? 0, spot);
         const seatSpots = d.players.map((_, j) => (j === seat ? placed.spots : (h.seatSpots?.[j] ?? [])));
-        const next = { ...h, strokes: h.strokes.map((v, j) => (j === seat ? placed.strokes : v)), seatSpots };
+        const next = { ...h, strokes: h.strokes.map((v, j) => (j === seat ? placed.strokes : v)), seatSpots, done: false };
         return { ...d, holes: d.holes.map((x, j) => (j === index ? next : x)) };
       }),
     );
@@ -297,12 +408,8 @@ export default function PointsScorecard({
         players: cleaned,
         phase: "play",
         current: 0,
-        holes: course.holes.map(() => ({
-          strokes: cleaned.map(() => null),
-          sandSaves: cleaned.map(() => false),
-          closest: null,
-          comment: "",
-        })),
+        holes: course.holes.map(() => blankEntry(cleaned.length)),
+        split: undefined,
       });
     };
     return (
@@ -462,9 +569,11 @@ export default function PointsScorecard({
     return (
       <section className={styles.card}>
         <h2>That course is no longer available</h2>
-        <button type="button" className="button button-secondary" onClick={() => setDraft(newDraft(courses[0].id))}>
-          Start over
-        </button>
+        {!guest && (
+          <button type="button" className="button button-secondary" onClick={() => setDraft(newDraft(courses[0].id))}>
+            Start over
+          </button>
+        )}
       </section>
     );
   }
@@ -502,7 +611,8 @@ export default function PointsScorecard({
                 points: outcome.points,
                 extras: {
                   sandSaves: h.sandSaves.flatMap((on, seat) => (on ? [seat] : [])),
-                  closest: h.closest,
+                  byPlayer: true,
+                  closest: hasGreenie(h.par) ? h.closest : null,
                   bestBall: outcome.bestBall,
                   teamPoints: outcome.teamPoints,
                   ...(draft.scramble ? { shots: { black: shotsFor(draft.holes[i], "black"), white: shotsFor(draft.holes[i], "white") } } : {}),
@@ -513,7 +623,7 @@ export default function PointsScorecard({
                     ? { shotSpots: { black: spotsFor(draft.holes[i], "black"), white: spotsFor(draft.holes[i], "white") } }
                     : {}),
                 },
-                comment: draft.holes[i].comment.trim(),
+                comment: commentOf(draft.holes[i]),
               };
             }),
           }
@@ -561,6 +671,12 @@ export default function PointsScorecard({
                   <th>Team</th>
                   <th className={styles.num}>Strokes</th>
                   {hasMoney && <th className={styles.num}>Owes / wins</th>}
+                  <th className={styles.num}>{GREENIE}</th>
+                  {CREDITS.map((c) => (
+                    <th key={c.key} className={styles.num}>
+                      {c.label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -574,6 +690,12 @@ export default function PointsScorecard({
                       {completed.reduce((sum, { h }) => sum + (h.strokes[draft.scramble ? captains[teams[i]] : i] ?? 0), 0)}
                     </td>
                     {hasMoney && <td className={styles.num}>{money(dots.perPlayer[i])}</td>}
+                    <td className={styles.num}>{completed.filter(({ h }) => hasGreenie(h.par) && h.closest === i).length}</td>
+                    {CREDITS.map((c) => (
+                      <td key={c.key} className={styles.num}>
+                        {completed.filter(({ h }) => h[c.key]?.[i]).length}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -589,15 +711,26 @@ export default function PointsScorecard({
               )}
             />
           )}
-          <PostRound
-            pinRequired={settings.pinRequired}
-            defaultPin={pin}
-            draftKey={STORAGE_KEY}
-            buildPayload={buildPayload}
-            onBack={() => update({ phase: "play" })}
-          />
+          {split && <SyncLine sync={sync} guest={Boolean(guest)} />}
+          {guest ? (
+            <>
+              <p className={styles.muted}>Your side is done. {TEAM_NAMES[guest.setup.hostTeam]}&apos;s scorekeeper posts the round for both teams.</p>
+              <button type="button" className="button button-secondary" onClick={() => update({ phase: "play" })}>
+                Back to the card
+              </button>
+            </>
+          ) : (
+            <PostRound
+              pinRequired={settings.pinRequired}
+              defaultPin={pin}
+              draftKey={STORAGE_KEY}
+              buildPayload={buildPayload}
+              onBack={() => update({ phase: "play" })}
+              onPosted={closeCard}
+            />
+          )}
         </section>
-        {broadcast.panel}
+        {!guest && broadcast.panel}
       </div>
     );
   }
@@ -614,8 +747,18 @@ export default function PointsScorecard({
   };
   const yards = [hole.yardsWhite && `${hole.yardsWhite} white`, hole.yardsBlue && `${hole.yardsBlue} blue`].filter(Boolean).join(" · ");
   // Captain's choice keeps the team score on the first player of each team.
-  const rowSeats = draft.scramble ? TEAMS.map((t) => captains[t]) : names.map((_, seat) => seat);
+  // With split scoring only my own team can be changed here.
+  const myTeams = split ? [split.mine] : TEAMS;
+  const rowSeats = draft.scramble ? myTeams.map((t) => captains[t]) : names.map((_, seat) => seat).filter((seat) => myTeams.includes(teams[seat]));
   const rowName = (seat: number) => (draft.scramble ? TEAM_NAMES[teams[seat]] : names[seat]);
+  // Captain's choice is one ball, so each credit goes to one player per team. Regular rounds credit everyone who did it.
+  const toggleCredit = (key: CreditKey, seat: number) => {
+    const list = names.map((_, j) => entry[key]?.[j] ?? false);
+    updateHole(i, { [key]: list.map((v, j) => (j === seat ? !v : draft.scramble && teams[j] === teams[seat] ? false : v)) });
+  };
+  const creditLines = creditsOf(holeInputs[i], names);
+  const theirs = split ? otherTeam(split.mine) : null;
+  const theirSeats = theirs ? (draft.scramble ? [captains[theirs]] : names.map((_, seat) => seat).filter((seat) => teams[seat] === theirs)) : [];
 
   return (
     <div className={styles.scorecard}>
@@ -639,6 +782,7 @@ export default function PointsScorecard({
             Tap + or − to enter one (the first tap sets par).
           </p>
         )}
+        {split && <SyncLine sync={sync} guest={Boolean(guest)} />}
 
         <GpsPanel
           gps={gps}
@@ -681,14 +825,22 @@ export default function PointsScorecard({
                   {!draft.scramble && <TeamTag team={teams[seat]} />}
                   {label && <span className={styles.birdie}>{label}</span>}
                 </small>
-                <button
-                  type="button"
-                  className={`${styles.chip} ${styles.chipSmall} ${entry.sandSaves[seat] ? styles.chipOn : ""}`}
-                  aria-pressed={entry.sandSaves[seat]}
-                  onClick={() => updateHole(i, { sandSaves: entry.sandSaves.map((v, j) => (j === seat ? !v : v)) })}
-                >
-                  Sand save
-                </button>
+                {!draft.scramble && (
+                  <span className={styles.creditChips}>
+                    {CREDITS.map((c) => (
+                      <button
+                        type="button"
+                        key={c.key}
+                        className={`${styles.chip} ${styles.chipSmall} ${entry[c.key]?.[seat] ? styles.chipOn : ""}`}
+                        aria-pressed={Boolean(entry[c.key]?.[seat])}
+                        aria-label={`${c.label} for ${name}`}
+                        onClick={() => toggleCredit(c.key, seat)}
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </span>
+                )}
                 {!draft.scramble && gps.on && (
                   <PlayerShots
                     spots={seatSpotsFor(entry, seat)}
@@ -714,7 +866,52 @@ export default function PointsScorecard({
         })}
 
         {draft.scramble &&
-          TEAMS.map((team) => {
+          myTeams.map((team) => (
+            <fieldset key={team} className={styles.shotBox}>
+              <legend>
+                <TeamTag team={team} /> Who gets it?
+              </legend>
+              {CREDITS.map((c) => (
+                <div className={styles.shotRow} key={c.key} role="group" aria-label={`${c.label}, ${TEAM_NAMES[team]}`}>
+                  <span>{c.label}</span>
+                  <div className={styles.chips} style={{ margin: 0 }}>
+                    {names.map((nm, seat) =>
+                      teams[seat] === team ? (
+                        <button
+                          type="button"
+                          key={seat}
+                          aria-pressed={Boolean(entry[c.key]?.[seat])}
+                          className={`${styles.chip} ${styles.chipSmall} ${entry[c.key]?.[seat] ? styles.chipOn : ""}`}
+                          onClick={() => toggleCredit(c.key, seat)}
+                        >
+                          {nm}
+                        </button>
+                      ) : null,
+                    )}
+                  </div>
+                </div>
+              ))}
+            </fieldset>
+          ))}
+        <p className={styles.holeMeta} style={{ marginTop: 10 }}>
+          {CREDIT_HELP}
+        </p>
+
+        {theirs && (
+          <div className={styles.shotBox}>
+            <p style={{ margin: 0 }}>
+              <TeamTag team={theirs} /> <small className={styles.muted}>{entry.other?.done ? "Done with this hole" : "Entered on their phone"}</small>
+            </p>
+            <p style={{ margin: "6px 0 0" }}>
+              {theirSeats.map((seat) => `${rowName(seat)} ${entry.strokes[seat] ?? "–"}`).join(" · ")}
+              {hasGreenie(hole.par) && typeof entry.other?.closest === "number" ? ` · ${GREENIE}: ${names[entry.other.closest]}` : ""}
+            </p>
+            {entry.other?.comment && <p className={styles.comment}>“{entry.other.comment}”</p>}
+          </div>
+        )}
+
+        {draft.scramble &&
+          myTeams.map((team) => {
             const list = shotsFor(entry, team);
             const spots = spotsFor(entry, team);
             const dist = shotYards(spots, hole.green);
@@ -776,21 +973,34 @@ export default function PointsScorecard({
             );
           })}
 
-        <p className={styles.holeMeta} style={{ marginTop: 14, marginBottom: 6 }}>
-          Closest to the hole
-        </p>
-        <div className={styles.chips}>
-          {rowSeats.map((seat) => (
-            <button
-              type="button"
-              key={seat}
-              className={`${styles.chip} ${entry.closest === seat ? styles.chipOn : ""}`}
-              onClick={() => updateHole(i, { closest: entry.closest === seat ? null : seat })}
-            >
-              {rowName(seat)}
-            </button>
-          ))}
-        </div>
+        {hasGreenie(hole.par) && (
+          <div role="group" aria-label={GREENIE}>
+            <p className={styles.holeMeta} style={{ marginTop: 14, marginBottom: 6 }}>
+              <strong>{GREENIE}</strong> (regulation): who is closest to the hole?
+            </p>
+            <div className={styles.chips}>
+              {names.map((nm, seat) =>
+                myTeams.includes(teams[seat]) ? (
+                  <button
+                    type="button"
+                    key={seat}
+                    aria-pressed={entry.closest === seat}
+                    className={`${styles.chip} ${entry.closest === seat ? styles.chipOn : ""}`}
+                    onClick={() => updateHole(i, { closest: entry.closest === seat ? null : seat })}
+                  >
+                    {nm}
+                  </button>
+                ) : null,
+              )}
+            </div>
+          </div>
+        )}
+
+        {hasGreenie(hole.par) && closestClash(entry) && (
+          <p className={styles.waiting} role="status">
+            Both teams claimed the greenie, so nobody gets the dot. One team needs to tap theirs off.
+          </p>
+        )}
 
         <label className={styles.field}>
           <span>Comment on this hole</span>
@@ -803,6 +1013,15 @@ export default function PointsScorecard({
           />
         </label>
 
+        {creditLines.length > 0 && (
+          <p style={{ margin: "0 0 6px" }} aria-live="polite">
+            {creditLines.map((c) => (
+              <span key={c.label} style={{ display: "block" }}>
+                <strong>{c.label}:</strong> {c.who.join(", ")}
+              </span>
+            ))}
+          </p>
+        )}
         <p className={styles.holeMeta}>
           {outcome
             ? `${outcome.bestBall ? `${TEAM_NAMES[outcome.bestBall]} wins best ball.` : "Best ball tied."} Dots this hole: Black Belt ${outcome.teamPoints.black}, White Belt ${outcome.teamPoints.white}.`
@@ -813,9 +1032,10 @@ export default function PointsScorecard({
           <button
             type="button"
             className="button button-secondary"
+            disabled={i === 0 && Boolean(split)}
             onClick={() => (i === 0 ? update({ phase: "setup" }) : goTo({ current: i - 1 }))}
           >
-            {i === 0 ? "Setup" : "← Prev"}
+            {i === 0 && !split ? "Setup" : "← Prev"}
           </button>
           {i < course.holes.length - 1 ? (
             <button type="button" className={`button ${styles.greenButton}`} onClick={() => goTo({ current: i + 1 })}>
@@ -823,7 +1043,7 @@ export default function PointsScorecard({
             </button>
           ) : (
             <button type="button" className={`button ${styles.greenButton}`} onClick={() => goTo({ phase: "review" })}>
-              Finish round
+              {guest ? "Finish our side" : "Finish round"}
             </button>
           )}
         </div>
@@ -842,6 +1062,9 @@ export default function PointsScorecard({
         </div>
       </section>
 
+      {!guest && <SplitPanel split={split} onStart={startSplit} onStop={stopSplit} />}
+
+      {!guest && (
       <section className={styles.card}>
         <p style={{ margin: 0 }}>
           <button type="button" className={styles.textButton} onClick={() => goTo({ phase: "review" })}>
@@ -852,14 +1075,17 @@ export default function PointsScorecard({
             type="button"
             className={styles.textButton}
             onClick={() => {
-              if (confirm("Throw away this scorecard?")) setDraft(newDraft(courses[0].id));
+              if (!confirm("Throw away this scorecard?")) return;
+              closeCard().catch(() => {});
+              setDraft(newDraft(courses[0].id));
             }}
           >
             Discard
           </button>
         </p>
       </section>
-      {broadcast.panel}
+      )}
+      {!guest && broadcast.panel}
     </div>
   );
 }

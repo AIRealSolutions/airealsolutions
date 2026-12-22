@@ -4,7 +4,8 @@
 // down, plays a chime, reads the booth's lines in a different voice per announcer, then brings the
 // music back up. Music comes from the phone (pick songs) or a stream link.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { audioHref, getFeed, VOICE_NAMES, VOICE_ROLES, type CallLine, type Feed, type FeedEvent, type Voice } from "../lib/broadcast";
+import { audioHref, getFeed, VOICE_ROLES, type CallLine, type Feed, type FeedEvent, type Voice } from "../lib/broadcast";
+import { COMMENTARY, speakerName, toCommentary, type Commentary } from "../lib/commentary";
 import styles from "../golf.module.css";
 
 const POLL_MS = 3000;
@@ -20,7 +21,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Voices that are listed on some phones but are novelty/character voices or often speak nothing.
 const ODD_VOICES = /novelty|bells|bubbles|whisper|zarvox|trinoids|bad news|good news|organ|cellos|jester|superstar|albert|wobble|boing|bahh|hysterical|deranged|fred|junior|kathy|ralph|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley/i;
 
-function castVoices(): Record<Voice, Speaker> {
+function castVoices(style: Commentary = "booth"): Record<Voice, Speaker> {
   const all = typeof speechSynthesis === "undefined" ? [] : speechSynthesis.getVoices();
   const usable = all.filter((v) => v.localService !== false && !ODD_VOICES.test(v.name));
   const english = usable.filter((v) => /^en[-_]/i.test(v.lang));
@@ -31,6 +32,16 @@ function castVoices(): Record<Voice, Speaker> {
   const pbp = prefer(/aaron|alex|daniel|tom|evan|nathan|david|guy|samantha/i) ?? pool[0] ?? null;
   const color = prefer(/arthur|gordon|rishi|oliver|mark|reed/i) ?? pool.find((v) => v !== pbp) ?? pbp;
   const desk = prefer(/samantha|ava|allison|susan|zoe|karen|moira|zira|jenny|aria/i) ?? pool.find((v) => v !== pbp && v !== color) ?? pbp;
+  if (style !== "booth") {
+    const scottish = english.find((v) => /scot|fiona/i.test(`${v.name} ${v.lang}`)) ?? english.find((v) => /en[-_]GB/i.test(v.lang));
+    const solo: Speaker =
+      style === "rapper"
+        ? { voice: pbp, pitch: 0.75, rate: 1 }
+        : style === "caddie"
+          ? { voice: scottish ?? color, pitch: 0.9, rate: 0.95 }
+          : { voice: desk, pitch: 1.05, rate: 0.92 };
+    return { pbp: solo, color: { ...solo }, desk: { ...solo }, host: { voice: pbp, pitch: 1, rate: 1 } };
+  }
   return {
     pbp: { voice: pbp, pitch: 1.05, rate: 1.05 },
     color: { voice: color, pitch: color === pbp ? 0.8 : 0.95, rate: 0.98 },
@@ -128,7 +139,8 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   const wired = useRef<HTMLAudioElement | null>(null);
   const volumeRef = useRef(0.7);
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
-  const cast = useRef<Record<Voice, Speaker> | null>(null);
+  const cast = useRef<Partial<Record<Commentary, Record<Voice, Speaker>>>>({});
+  const castFor = (style: unknown) => (cast.current[toCommentary(style)] ??= castVoices(toCommentary(style)));
   const eventsRef = useRef<FeedEvent[]>([]);
   eventsRef.current = events;
   onSpeechStart = () => setVoiceOk(true);
@@ -249,7 +261,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
         const recordings = loadRecordings(ev);
         await chime();
         const clips = await recordings;
-        if (!cast.current) cast.current = castVoices();
+        const speakers = castFor(ev.data?.style);
         for (let li = 0; li < ev.lines.length; li++) {
           if (!callsOnRef.current) break;
           const clip = clips[li];
@@ -258,7 +270,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
             await sleep(120);
             continue;
           }
-          await speak(ev.lines[li], cast.current); // no recording: the phone's own voice
+          await speak(ev.lines[li], speakers); // no recording: the phone's own voice
           await sleep(180);
         }
         if (playing && el) {
@@ -318,8 +330,8 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     setVoiceOk(null);
     if (typeof speechSynthesis !== "undefined") {
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-      cast.current = castVoices();
-      speechSynthesis.onvoiceschanged = () => (cast.current = castVoices());
+      cast.current = {};
+      speechSynthesis.onvoiceschanged = () => (cast.current = {});
       // A silent line in the phone's default voice unlocks the backup voice inside the tap.
       // (Calls play as recorded announcer voices; the phone's voice is only used if a recording is missing.)
       const hello = new SpeechSynthesisUtterance("Golf Buddy live.");
@@ -482,6 +494,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
 
   const latest = [...events].reverse();
   const standings = feed?.standings;
+  const onMic = COMMENTARY[toCommentary(events[events.length - 1]?.data?.style)];
 
   return (
     <div className={styles.scorecard}>
@@ -524,7 +537,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
           <p className={styles.holeMeta} style={{ marginBottom: 0 }}>
             {typeof speechSynthesis === "undefined"
               ? "This browser has no text-to-speech. Try Safari on iPhone or Chrome on Android."
-              : `This phone lists ${speechSynthesis.getVoices().length} voices. Announcer voice: ${cast.current?.pbp.voice?.name ?? "phone default"}.`}
+              : `This phone lists ${speechSynthesis.getVoices().length} voices. Announcer voice: ${castFor(events[events.length - 1]?.data?.style).pbp.voice?.name ?? "phone default"}.`}
           </p>
         </section>
       )}
@@ -535,7 +548,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
           <h2>{nowCalling.headline}</h2>
           {nowCalling.lines.map((l, i) => (
             <p key={i} style={{ margin: "6px 0" }}>
-              <strong>{VOICE_NAMES[l.voice]}:</strong> {l.text}
+              <strong>{speakerName(nowCalling.data?.style, l.voice)}:</strong> {l.text}
             </p>
           ))}
         </section>
@@ -654,13 +667,16 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
               </button>
               {ev.lines.map((l, i) => (
                 <p key={i} style={{ margin: "6px 0" }}>
-                  <span className={styles.muted}>{VOICE_NAMES[l.voice]}:</span> {l.text}
+                  <span className={styles.muted}>{speakerName(ev.data?.style, l.voice)}:</span> {l.text}
                 </p>
               ))}
             </article>
           ))}
           <p className={styles.holeMeta} style={{ marginTop: 10 }}>
-            In the booth: {(["pbp", "color", "desk"] as Voice[]).map((v) => `${VOICE_NAMES[v]} (${VOICE_ROLES[v]})`).join(", ")}. AI announcers; they only know what the scorekeeper enters.
+            {onMic.name
+              ? `On the mic: ${onMic.name}. An AI announcer who only knows`
+              : `In the booth: ${(["pbp", "color", "desk"] as Voice[]).map((v) => `${speakerName("booth", v)} (${VOICE_ROLES[v]})`).join(", ")}. AI announcers; they only know`}{" "}
+            what the scorekeeper enters.
           </p>
         </section>
       )}

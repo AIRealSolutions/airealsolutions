@@ -474,6 +474,11 @@ a.bannerCard:hover {
   font-size: 0.78rem;
   margin-top: 6px;
 }
+.creditChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
 .gameCards {
   display: grid;
   grid-template-columns: 1fr 1fr;

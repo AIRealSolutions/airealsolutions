@@ -3,7 +3,8 @@
 //   Birdie                        -> +1 for the player's team
 //   Eagle or better               -> +1 more (2 total)
 //   Sand save                     -> +1
-//   Closest to the hole           -> +1 (one player per hole)
+//   Greenie ("regulation")        -> +1, closest to the hole on a par 3 (one player per hole)
+//   Putts are not credited: anything inside a club length is good.
 // Teams can change every round; each player's record (W-L-T) is kept by name.
 
 export type Team = "black" | "white";
@@ -29,12 +30,31 @@ export type PointsHoleInput = {
 
 export type PointsHoleOutcome = {
   points: number[]; // personal bonus points by seat
-  bonuses: string[][]; // labels by seat, e.g. ["Birdie", "Sand save"]
+  bonuses: string[][]; // labels by seat, e.g. ["Birdie", "Sandy"]
   bestBall: Team | null;
   teamPoints: Record<Team, number>;
 };
 
 const hasScore = (s: number | null | undefined): s is number => typeof s === "number" && s > 0;
+
+/** The greenie, also called the regulation: closest to the hole, par 3s only. Stored as the hole's `closest` seat. */
+export const GREENIE = "Greenie";
+export const hasGreenie = (par: number) => par === 3;
+
+/** Credited to a player on any hole, by name. Kept as lists by seat. */
+export type CreditKey = "sandSaves";
+export const CREDITS: { key: CreditKey; label: string }[] = [
+  { key: "sandSaves", label: "Sandy" },
+];
+export const CREDIT_HELP = "Sandy: up and down from the sand.";
+
+/** Who got credit on a hole, e.g. [{ label: "Greenie", who: ["Marc"] }]. Leaves out empty ones. */
+export function creditsOf(hole: Pick<PointsHoleInput, CreditKey | "par" | "closest">, names: string[]) {
+  return [
+    { label: GREENIE, who: names.filter((_, seat) => hasGreenie(hole.par) && hole.closest === seat) },
+    ...CREDITS.map(({ key, label }) => ({ label, who: names.filter((_, seat) => hole[key]?.[seat]) })),
+  ].filter((c) => c.who.length);
+}
 
 /** Teams that still need a score on this hole (best ball needs one score per team). */
 export const teamsWaiting = (hole: PointsHoleInput) =>
@@ -68,11 +88,11 @@ export function scorePointsHole(hole: PointsHoleInput, rules = POINTS_RULES): Po
     if (diff <= -2) points[seat] += rules.eagleBonus;
     if (hole.sandSaves[seat]) {
       points[seat] += rules.sandSave;
-      bonuses[seat].push("Sand save");
+      bonuses[seat].push("Sandy");
     }
-    if (hole.closest === seat) {
+    if (hasGreenie(hole.par) && hole.closest === seat) {
       points[seat] += rules.closest;
-      bonuses[seat].push("Closest");
+      bonuses[seat].push("Greenie");
     }
   });
 

@@ -6,20 +6,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { SITE_URL, PIN_STORAGE_KEY } from "./lib/api";
 import { liveHref, sendCall, startBroadcast, type CallLine, type EventKind, type Standings } from "./lib/broadcast";
+import { COMMENTARY, COMMENTARY_KEYS, toCommentary, type Commentary } from "./lib/commentary";
 import LivePlayer from "./live/LivePlayer";
 import styles from "./golf.module.css";
 
 const HOST_KEY = "golfbuddy.broadcast.host.v1";
 
-export type HoleCall = { facts: string; headline: string; fallback: CallLine[]; standings: Standings };
+// `key` is what happened on that hole alone. `facts` also carries the running standings, which move on
+// with every later hole, so only a changed key means the hole itself was corrected.
+export type HoleCall = { facts: string; key: string; headline: string; fallback: CallLine[]; standings: Standings };
 
 type HostState = {
   code: string;
   hostKey: string;
   roundKey: string; // which scorecard this broadcast belongs to
-  sent: Record<number, string>; // hole index -> facts that went out
+  sent: Record<number, string>; // hole index -> key of the call that went out
   ai: boolean;
   ended?: boolean;
+  style?: Commentary;
 };
 
 type Status = { tone: "ok" | "busy" | "warn"; text: string } | null;
@@ -65,6 +69,8 @@ export function useBroadcast(opts: {
   const [starting, setStarting] = useState(false);
   const [listenHere, setListenHere] = useState(false);
   const [open, setOpen] = useState(true);
+  const [style, setStyle] = useState<Commentary>("booth");
+  const pending = useRef<Record<number, string>>({}); // hole calls queued or on their way
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const hostRef = useRef<HostState | null>(null);
   const optsRef = useRef(opts);
@@ -94,13 +100,13 @@ export function useBroadcast(opts: {
 
   /** Sends calls one at a time so they arrive in order. */
   const send = useCallback(
-    (kind: EventKind, call: { facts: string; headline: string; fallback: CallLine[]; standings?: Standings; hole?: number | null }, onSent?: () => void) => {
+    (kind: EventKind, call: { facts: string; headline: string; fallback: CallLine[]; standings?: Standings; hole?: number | null }, onSent?: () => void, onDone?: () => void) => {
       const h = hostRef.current;
       if (!h) return;
       chain.current = chain.current.then(async () => {
-        setStatus({ tone: "busy", text: h.ai ? "The booth is calling it…" : "Sending…" });
+        setStatus({ tone: "busy", text: h.ai ? `${COMMENTARY[toCommentary(hostRef.current?.style)].name ?? "The booth"} is calling it…` : "Sending…" });
         try {
-          const r = await sendCall({ code: h.code, hostKey: h.hostKey, kind, noAi: !h.ai, ...call });
+          const r = await sendCall({ code: h.code, hostKey: h.hostKey, kind, noAi: !h.ai, style: toCommentary(hostRef.current?.style), ...call });
           onSent?.();
           setStatus(
             r.ai || !h.ai
@@ -109,6 +115,8 @@ export function useBroadcast(opts: {
           );
         } catch (e) {
           setStatus({ tone: "warn", text: `${(e as Error).message} It will try again when you next tap Next hole or send the wrap.` });
+        } finally {
+          onDone?.();
         }
       });
     },
@@ -121,13 +129,22 @@ export function useBroadcast(opts: {
       if (!h || h.ended) return;
       const call = optsRef.current.holeCall(index);
       if (!call) return;
-      if (h.sent[index] === call.facts) return; // already on air, nothing changed
+      const { key, ...rest } = call;
+      if ((pending.current[index] ?? h.sent[index]) === key) return; // already on air or on its way
+      pending.current[index] = key;
       const correction = h.sent[index] !== undefined;
       const facts = correction ? `CORRECTION: the scorekeeper fixed this hole. Call the corrected result briefly.\n${call.facts}` : call.facts;
-      send("hole", { ...call, facts, hole: index + 1 }, () => {
-        const cur = hostRef.current;
-        if (cur) update({ ...cur, sent: { ...cur.sent, [index]: call.facts } });
-      });
+      send(
+        "hole",
+        { ...rest, facts, hole: index + 1 },
+        () => {
+          const cur = hostRef.current;
+          if (cur) update({ ...cur, sent: { ...cur.sent, [index]: key } });
+        },
+        () => {
+          if (pending.current[index] === key) delete pending.current[index];
+        },
+      );
     },
     [send],
   );
@@ -147,7 +164,8 @@ export function useBroadcast(opts: {
         players: opts.players,
         musicUrl: musicUrl.trim() || undefined,
       });
-      update({ code, hostKey, roundKey: opts.roundKey, sent: {}, ai: true });
+      update({ code, hostKey, roundKey: opts.roundKey, sent: {}, ai: true, style });
+      pending.current = {};
       send("start", {
         facts: opts.startFacts(),
         headline: "We're live!",
@@ -202,6 +220,26 @@ export function useBroadcast(opts: {
     } catch {}
   };
 
+  const stylePicker = (current: Commentary, pick: (s: Commentary) => void) => (
+    <div className={styles.field} role="group" aria-label="Commentary style">
+      <span>Who's on the mic?</span>
+      <div className={styles.chips} style={{ margin: 0 }}>
+        {COMMENTARY_KEYS.map((key) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={current === key}
+            className={`${styles.chip} ${current === key ? styles.chipOn : ""}`}
+            onClick={() => pick(key)}
+          >
+            {COMMENTARY[key].label}
+          </button>
+        ))}
+      </div>
+      <small className={styles.muted}>{COMMENTARY[current].blurb}</small>
+    </div>
+  );
+
   const statusColor = status?.tone === "warn" ? "#991b1b" : status?.tone === "busy" ? "var(--muted)" : "var(--green)";
 
   const panel = (
@@ -217,6 +255,7 @@ export function useBroadcast(opts: {
           <p className={styles.muted}>
             AI announcers call every hole on everyone's phone, over their music. Go live, have the group scan the code, and keep scoring as usual.
           </p>
+          {stylePicker(style, setStyle)}
           <label className={styles.field}>
             <span>Broadcast title (optional)</span>
             <input className={styles.input} maxLength={120} value={title} placeholder={`${opts.format === "wolf" ? "Wolf" : "Dots"} at ${opts.courseName}`} onChange={(e) => setTitle(e.target.value)} />
@@ -249,7 +288,8 @@ export function useBroadcast(opts: {
           )}
           {!host.ended && (
             <>
-              <label className={styles.field} style={{ marginTop: 14 }}>
+              <div style={{ marginTop: 14 }}>{stylePicker(toCommentary(host.style), (s) => update({ ...host, style: s }))}</div>
+              <label className={styles.field}>
                 <span>Say something on air</span>
                 <textarea
                   className={styles.textarea}
@@ -271,7 +311,7 @@ export function useBroadcast(opts: {
                 <span>AI announcers (off = plain calls)</span>
                 <input type="checkbox" checked={host.ai} onChange={(e) => update({ ...host, ai: e.target.checked })} />
               </label>
-              <p className={styles.holeMeta}>Each finished hole goes on air when you tap Next hole. Fixing a hole later sends a correction.</p>
+              <p className={styles.holeMeta}>Each finished hole goes on air when you tap Next hole. Fixing a hole later sends a correction. A new voice on the mic starts with the next call.</p>
             </>
           )}
           {host.ended && <p className={styles.holeMeta}>Broadcast over. Listeners can still read every call.</p>}

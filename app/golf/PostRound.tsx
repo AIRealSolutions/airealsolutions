@@ -11,10 +11,11 @@ type Props = {
   draftKey: string;
   buildPayload: () => Record<string, unknown> | string; // a string is a validation message
   onBack: () => void;
+  onPosted?: () => Promise<unknown>; // runs once the round is saved
 };
 
 /** PIN box + "Post the round" button shared by both scorecards. */
-export default function PostRound({ pinRequired, defaultPin = "", draftKey, buildPayload, onBack }: Props) {
+export default function PostRound({ pinRequired, defaultPin = "", draftKey, buildPayload, onBack, onPosted }: Props) {
   const router = useRouter();
   const [pin, setPin] = useState("");
   const [askPin, setAskPin] = useState(pinRequired && !defaultPin);
@@ -39,6 +40,7 @@ export default function PostRound({ pinRequired, defaultPin = "", draftKey, buil
         localStorage.setItem(PIN_STORAGE_KEY, pin.trim());
         localStorage.removeItem(draftKey);
       } catch {}
+      await onPosted?.().catch(() => {});
       router.push(`/golf/rounds/${id}`);
     } catch (e) {
       const err = e as Error & { pin?: boolean };

@@ -4,6 +4,7 @@
 // so the broadcast never stalls.
 import { golfRpc } from "../../../golf/lib/api";
 import type { BroadcastRequest, CallLine, Feed } from "../../../golf/lib/broadcast";
+import { toCommentary } from "../../../golf/lib/commentary";
 import { BoothError, callTheShot, type PastCall } from "../../../lib/golf/announcer";
 import { recordCall } from "../../../lib/golf/voices";
 
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
   const kind = KINDS.has(String(body.kind)) ? (body.kind as BroadcastRequest["kind"]) : null;
   const facts = String(body.facts ?? "").slice(0, 6000);
   const fallback = cleanLines(body.fallback);
+  const style = toCommentary(body.style);
   if (!/^[A-Z0-9]{6}$/.test(code) || !hostKey || !kind) return Response.json({ error: "Bad broadcast request." }, { status: 400 });
   if (!fallback.length && !facts) return Response.json({ error: "Nothing to say." }, { status: 400 });
 
@@ -48,7 +50,7 @@ export async function POST(req: Request) {
         lines: e.lines,
         storylines: e.data?.storylines,
       }));
-      const call = await callTheShot(kind, facts, past);
+      const call = await callTheShot(kind, facts, past, style);
       headline = call.headline || headline;
       lines = call.lines;
       storylines = call.storylines;
@@ -61,7 +63,7 @@ export async function POST(req: Request) {
   }
 
   // Real announcer voices, recorded once here so every phone plays the same audio.
-  const audio = await recordCall(lines).catch(() => null);
+  const audio = await recordCall(lines, style).catch(() => null);
 
   try {
     const posted = await golfRpc<{ id?: number; error?: string }>("golf_broadcast_post", {
@@ -72,7 +74,7 @@ export async function POST(req: Request) {
         hole: body.hole ?? null,
         headline,
         lines,
-        data: storylines ? { storylines } : null,
+        data: { style, ...(storylines ? { storylines } : {}) },
         audio: audio ?? [],
         ...(body.standings ? { standings: body.standings } : {}),
         ...(typeof body.musicUrl === "string" ? { musicUrl: body.musicUrl } : {}),
