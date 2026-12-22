@@ -4,6 +4,7 @@
 //   Eagle or better               -> +1 more (2 total)
 //   Sand save                     -> +1
 //   Closest to the hole           -> +1 (one player per hole)
+//   Green in regulation, putt     -> credited to a player; worth dots only when given a value (default 0)
 // Teams can change every round; each player's record (W-L-T) is kept by name.
 
 export type Team = "black" | "white";
@@ -16,7 +17,7 @@ export const nassauOf = (rules: Partial<typeof POINTS_RULES> | undefined) => ({
   back: Number(rules?.nassauBack ?? 0),
   total: Number(rules?.nassauTotal ?? 0),
 });
-export const POINTS_RULES = { bestBall: 1, birdie: 1, eagleBonus: 1, sandSave: 1, closest: 1, nassauFront: 0, nassauBack: 0, nassauTotal: 0 };
+export const POINTS_RULES = { bestBall: 1, birdie: 1, eagleBonus: 1, sandSave: 1, closest: 1, regulation: 0, putt: 0, nassauFront: 0, nassauBack: 0, nassauTotal: 0 };
 export type PointsRules = typeof POINTS_RULES;
 
 export type PointsHoleInput = {
@@ -25,16 +26,33 @@ export type PointsHoleInput = {
   teams: Team[];
   sandSaves: boolean[];
   closest: number | null;
+  regulation?: boolean[];
+  putts?: boolean[];
 };
 
 export type PointsHoleOutcome = {
   points: number[]; // personal bonus points by seat
-  bonuses: string[][]; // labels by seat, e.g. ["Birdie", "Sand save"]
+  bonuses: string[][]; // labels by seat, e.g. ["Birdie", "Sandy"]
   bestBall: Team | null;
   teamPoints: Record<Team, number>;
 };
 
 const hasScore = (s: number | null | undefined): s is number => typeof s === "number" && s > 0;
+
+/** The three things credited to a player on each hole, by name. Kept as lists by seat. */
+export type CreditKey = "regulation" | "sandSaves" | "putts";
+export const CREDITS: { key: CreditKey; label: string }[] = [
+  { key: "regulation", label: "Regulation" },
+  { key: "sandSaves", label: "Sandy" },
+  { key: "putts", label: "Putt" },
+];
+export const creditHelp = (par: number, scramble?: boolean) =>
+  `Regulation: on the green in ${Math.max(1, par - 2)}. Sandy: up and down from the sand. Putt: ${scramble ? "who made the putt" : "holed out with one putt"}.`;
+
+/** Who got credit on a hole, e.g. [{ label: "Regulation", who: ["Marc"] }]. Leaves out empty ones. */
+export function creditsOf(hole: Pick<PointsHoleInput, CreditKey>, names: string[]) {
+  return CREDITS.map(({ key, label }) => ({ label, who: names.filter((_, seat) => hole[key]?.[seat]) })).filter((c) => c.who.length);
+}
 
 /** Teams that still need a score on this hole (best ball needs one score per team). */
 export const teamsWaiting = (hole: PointsHoleInput) =>
@@ -68,11 +86,19 @@ export function scorePointsHole(hole: PointsHoleInput, rules = POINTS_RULES): Po
     if (diff <= -2) points[seat] += rules.eagleBonus;
     if (hole.sandSaves[seat]) {
       points[seat] += rules.sandSave;
-      bonuses[seat].push("Sand save");
+      bonuses[seat].push("Sandy");
     }
     if (hole.closest === seat) {
       points[seat] += rules.closest;
       bonuses[seat].push("Closest");
+    }
+    if (hole.regulation?.[seat] && rules.regulation > 0) {
+      points[seat] += rules.regulation;
+      bonuses[seat].push("Regulation");
+    }
+    if (hole.putts?.[seat] && rules.putt > 0) {
+      points[seat] += rules.putt;
+      bonuses[seat].push("Putt");
     }
   });
 

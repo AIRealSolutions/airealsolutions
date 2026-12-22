@@ -57,7 +57,9 @@ const POINT_FIELDS: [keyof GolfSettings["games"]["points"]["rules"], string][] =
   ["bestBall", "Best ball (team, per hole)"],
   ["birdie", "Birdie"],
   ["eagleBonus", "Extra for eagle or better"],
-  ["sandSave", "Sand save"],
+  ["sandSave", "Sandy (sand save)"],
+  ["regulation", "Green in regulation"],
+  ["putt", "Putt"],
   ["closest", "Closest to the hole"],
 ];
 const WOLF_FIELDS: [keyof GolfSettings["games"]["wolf"]["rules"], string][] = [

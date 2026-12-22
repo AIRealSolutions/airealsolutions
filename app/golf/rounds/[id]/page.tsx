@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { formatDate, golfRead, type Course, type SavedRound } from "../../lib/api";
 import { shotYards, type Spot } from "../../lib/geo";
 import { getPin } from "../../lib/pin";
-import { TEAM_NAMES, nassauOf, scoreLabel, type Team } from "../../lib/points";
+import { CREDITS, TEAM_NAMES, nassauOf, scoreLabel, type Team } from "../../lib/points";
 import { money, settleDots, settleWolf } from "../../lib/settle";
 import { roundShotStats } from "../../lib/skill";
 import ShareButton from "./ShareButton";
@@ -85,6 +85,10 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   const shotStats = scramble ? roundShotStats(round.holes, bySeat.map((p) => p.seat)) : [];
   const shotsTracked = shotStats.some((s) => s.used > 0);
   const topShots = Math.max(0, ...shotStats.map((s) => s.used));
+
+  // Regulation, sandies and putts by player. Older captain's choice rounds kept sand saves by team, so they have no names.
+  const credited = isPoints && round.holes.some((h) => h.extras?.regulation);
+  const creditCount = (seat: number, key: (typeof CREDITS)[number]["key"]) => round.holes.filter((h) => h.extras?.[key]?.includes(seat)).length;
 
   // GPS: where shots were hit from, measured against the course map. Captain's choice tracks each
   // team's ball (extras.shots + shotSpots); regular rounds track each player's own ball (seatSpots).
@@ -207,6 +211,12 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                 <th className={styles.num}>Strokes</th>
                 {isPoints && <th className={styles.num}>Result</th>}
                 {hasMoney && <th className={styles.num}>{isPoints ? "Owes / wins" : `$${bet}/pt`}</th>}
+                {credited &&
+                  CREDITS.map((c) => (
+                    <th key={c.key} className={styles.num}>
+                      {c.label}
+                    </th>
+                  ))}
               </tr>
             </thead>
             <tbody>
@@ -226,6 +236,12 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                   <td className={styles.num}>{p.strokes}</td>
                   {isPoints && <td className={styles.num}>{p.result ? resultLabel[p.result] : ""}</td>}
                   {hasMoney && <td className={styles.num}>{money(payoutBySeat.get(p.seat) ?? 0)}</td>}
+                  {credited &&
+                    CREDITS.map((c) => (
+                      <td key={c.key} className={styles.num}>
+                        {creditCount(p.seat, c.key)}
+                      </td>
+                    ))}
                 </tr>
               ))}
             </tbody>
@@ -336,8 +352,18 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                     {holeColumns.map((p) => {
                       const s = h.strokes[p.seat];
                       const label = isPoints ? scoreLabel(h.par, s) : null;
-                      const sand = isPoints && ex.sandSaves?.includes(p.seat);
-                      const closest = isPoints && ex.closest === p.seat;
+                      // Captain's choice has one column per team, so name the player who got each credit.
+                      const credits = !isPoints
+                        ? []
+                        : !ex.regulation
+                          ? [ex.sandSaves?.includes(p.seat) && "Sand"]
+                          : CREDITS.map((c) => {
+                              const seats = ex[c.key] ?? [];
+                              if (!scramble) return seats.includes(p.seat) && c.label;
+                              const who = seats.filter((seat) => round.players.find((x) => x.seat === seat)?.team === p.team);
+                              return who.length > 0 && `${c.label}: ${who.map(name).join(", ")}`;
+                            });
+                      const notes = [label, ...credits, isPoints && ex.closest === p.seat && "Closest"].filter(Boolean);
                       const shots = scramble && p.team ? (ex.shots?.[p.team] ?? []) : [];
                       const yds = scramble && p.team ? shotYards((ex.shotSpots?.[p.team] ?? []) as (Spot | null)[], greenOf(h.number)) : [];
                       const ownYds = !scramble && isPoints ? shotYards((ex.seatSpots?.[p.seat] ?? []) as (Spot | null)[], greenOf(h.number)) : [];
@@ -350,9 +376,9 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                         <td key={p.seat} className={styles.num}>
                           {s}
                           {!isPoints && h.points[p.seat] > 0 && <span className={styles.pts}>+{h.points[p.seat]}</span>}
-                          {(label || sand || closest) && (
-                            <small className={styles.muted} style={{ display: "block" }}>
-                              {[label, sand && "Sand", closest && "Closest"].filter(Boolean).join(" · ")}
+                          {notes.length > 0 && (
+                            <small className={styles.muted} style={{ display: "block", whiteSpace: "normal" }}>
+                              {notes.join(" · ")}
                             </small>
                           )}
                           {shotLine && (

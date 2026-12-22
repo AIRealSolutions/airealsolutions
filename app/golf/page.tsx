@@ -39,7 +39,12 @@ export default async function GolfHome() {
             <li>Every dot counts for the team.</li>
             <li>Best ball on each hole: {t.bestBall} dot.</li>
             <li>Birdie {t.birdie}. Eagle or better {t.birdie + t.eagleBonus}.</li>
-            <li>Sand save {t.sandSave}. Closest to the hole {t.closest}.</li>
+            <li>
+              Sandy {t.sandSave}. Closest to the hole {t.closest}.
+              {t.regulation > 0 && ` Green in regulation ${t.regulation}.`}
+              {t.putt > 0 && ` Putt ${t.putt}.`}
+            </li>
+            <li>Each team can keep its own score on its own phone.</li>
             {(t.nassauFront > 0 || t.nassauBack > 0 || t.nassauTotal > 0) && (
               <li>
                 Bet: ${t.nassauFront} front / ${t.nassauBack} back / ${t.nassauTotal} total, per player.
@@ -50,6 +55,9 @@ export default async function GolfHome() {
           <div className={styles.actions}>
             <a className={`button ${styles.greenButton}`} href="/golf/points">
               Start Dots
+            </a>
+            <a className="button button-secondary" href="/golf/team">
+              Join a team card
             </a>
           </div>
         </section>

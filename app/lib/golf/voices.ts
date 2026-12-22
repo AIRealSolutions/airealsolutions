@@ -2,6 +2,7 @@
 // plays a real broadcaster's voice instead of the phone's built-in one.
 // Server-only: reads OPENAI_API_KEY. Never import from a "use client" file.
 import type { CallLine, Voice } from "../../golf/lib/broadcast";
+import type { Commentary } from "../../golf/lib/commentary";
 
 const MODEL = process.env.GOLF_TTS_MODEL || "gpt-4o-mini-tts";
 
@@ -30,8 +31,27 @@ const CAST: Record<Voice, { voice: string; instructions: string }> = {
   },
 };
 
-async function record(line: CallLine, signal: AbortSignal): Promise<string | null> {
-  const cast = CAST[line.voice] ?? CAST.pbp;
+/** Solo commentary styles: one voice reads every line except the scorekeeper's. */
+const SOLO: Partial<Record<Commentary, { voice: string; instructions: string }>> = {
+  rapper: {
+    voice: process.env.GOLF_VOICE_RAPPER || "echo",
+    instructions:
+      "You are MC Bogey, a larger-than-life West Coast gangsta rapper calling a golf round. Deep, laid-back and full of swagger. Ride a slow head-nod rhythm, land hard on the rhymes, and leave a beat of space after each punchline.",
+  },
+  caddie: {
+    voice: process.env.GOLF_VOICE_CADDIE || "fable",
+    instructions:
+      "You are Angus, a veteran caddie from St Andrews with a warm, natural Scottish accent. Dry, gruff and unhurried, with a twinkle of mischief, and genuine pride in the voice when someone hits a good one.",
+  },
+  tia: {
+    voice: process.env.GOLF_VOICE_TIA || "shimmer",
+    instructions:
+      "You are Tia, a glamorous, flirty and confident hostess calling a golf round. Smooth, warm, velvety voice with a smile in it, playful and a little breathy, lingering on the compliments and the players' names. Tasteful and classy.",
+  },
+};
+
+async function record(line: CallLine, style: Commentary, signal: AbortSignal): Promise<string | null> {
+  const cast = (line.voice === "host" ? null : SOLO[style]) ?? CAST[line.voice] ?? CAST.pbp;
   const base = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const res = await fetch(`${base}/audio/speech`, {
     method: "POST",
@@ -52,12 +72,12 @@ async function record(line: CallLine, signal: AbortSignal): Promise<string | nul
  * Records every line in parallel. Returns base64 MP3 per line (null where a line failed),
  * or null when voices aren't set up. Never throws: the phones fall back to their own voice.
  */
-export async function recordCall(lines: CallLine[]): Promise<(string | null)[] | null> {
+export async function recordCall(lines: CallLine[], style: Commentary): Promise<(string | null)[] | null> {
   if (!voicesConfigured() || !lines.length) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25_000);
   try {
-    return await Promise.all(lines.map((l) => record(l, controller.signal).catch(() => null)));
+    return await Promise.all(lines.map((l) => record(l, style, controller.signal).catch(() => null)));
   } finally {
     clearTimeout(timer);
   }
