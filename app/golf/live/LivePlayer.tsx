@@ -15,6 +15,27 @@ const MUSIC_KEY = "golfbuddy.live.music.v1";
 type Track = { name: string; url: string };
 type Speaker = { voice: SpeechSynthesisVoice | null; pitch: number; rate: number };
 
+/** A tenth of a second of silence. Playing it inside a tap lets the same player speak later without one. */
+const silence = () => {
+  const n = 800;
+  const view = new DataView(new ArrayBuffer(44 + n));
+  const text = (at: number, t: string) => [...t].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  view.setUint32(4, 36 + n, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 8000, true);
+  view.setUint32(28, 8000, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  text(36, "data");
+  view.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) view.setUint8(44 + i, 128);
+  return new Blob([view], { type: "audio/wav" });
+};
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Picks a different English voice for each announcer when the phone has several. */
@@ -138,6 +159,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   const gain = useRef<GainNode | null>(null);
   const wired = useRef<HTMLAudioElement | null>(null);
   const volumeRef = useRef(0.7);
+  const voiceEl = useRef<HTMLAudioElement | null>(null);
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
   const cast = useRef<Partial<Record<Commentary, Record<Voice, Speaker>>>>({});
   const castFor = (style: unknown) => (cast.current[toCommentary(style)] ??= castVoices(toCommentary(style)));
@@ -198,22 +220,30 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     await sleep(800);
   }, []);
 
-  /* ---------- Recorded announcer voices (played through Web Audio, like the chime) ---------- */
-  const loadRecordings = async (ev: FeedEvent): Promise<(AudioBuffer | null)[]> => {
-    const ac = ctx.current;
+  /* ---------- Recorded announcer voices ---------- */
+  // These play through one ordinary audio player, unlocked by the join tap. Web Audio (the chime) is muted by
+  // an iPhone's silent switch and can be cut off when the phone's own voice speaks; an audio player is not.
+  const unlockVoice = () => {
+    try {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = "playback";
+    } catch {}
+    if (voiceEl.current) return;
+    const el = new Audio();
+    voiceEl.current = el;
+    const url = URL.createObjectURL(silence());
+    el.src = url;
+    el.play().catch((e: Error) => e.name === "NotAllowedError" && (voiceEl.current = null)); // still locked: the next tap tries again
+  };
+
+  const loadRecordings = (ev: FeedEvent): Promise<(Blob | null)[]> => {
     const have = new Set(ev.audio ?? []);
     return Promise.all(
       ev.lines.map(async (_, i) => {
-        if (!ac || !have.has(i)) return null;
+        if (!have.has(i)) return null;
         try {
           const res = await fetch(audioHref(code, ev.id, i));
-          if (!res.ok) return null;
-          const data = await res.arrayBuffer();
-          return await new Promise<AudioBuffer | null>((resolve) => {
-            // Callback form: older iPhones don't return a promise from decodeAudioData.
-            const p = ac.decodeAudioData(data, (b) => resolve(b), () => resolve(null));
-            if (p && typeof p.then === "function") p.then(resolve, () => resolve(null));
-          });
+          return res.ok ? new Blob([await res.arrayBuffer()], { type: "audio/mpeg" }) : null;
         } catch {
           return null;
         }
@@ -221,24 +251,34 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     );
   };
 
-  const playClip = (buffer: AudioBuffer) =>
+  /** Plays one recorded line. Resolves true only when it really played to the end. */
+  const playClip = (clip: Blob) =>
     new Promise<boolean>((resolve) => {
-      const ac = ctx.current;
-      if (!ac) return resolve(false);
-      if (ac.state !== "running") ac.resume().catch(() => {});
-      try {
-        const src = ac.createBufferSource();
-        src.buffer = buffer;
-        src.connect(ac.destination);
-        const guard = setTimeout(() => resolve(true), buffer.duration * 1000 + 1500);
-        src.onended = () => {
-          clearTimeout(guard);
-          resolve(true);
-        };
-        src.start();
-      } catch {
-        resolve(false);
-      }
+      const el = voiceEl.current ?? (voiceEl.current = new Audio());
+      const url = URL.createObjectURL(clip);
+      let last = 0;
+      let stuck = 0;
+      const finish = (ok: boolean) => {
+        clearInterval(watch);
+        el.onended = el.onerror = null;
+        if (!ok) el.pause();
+        URL.revokeObjectURL(url);
+        resolve(ok);
+      };
+      // Another app or a call can stop the player without an error: nudge it, then give up after 4 seconds.
+      const watch = setInterval(() => {
+        if (el.currentTime > last) {
+          last = el.currentTime;
+          stuck = 0;
+          return;
+        }
+        if (++stuck >= 8) return finish(false);
+        if (el.paused && !el.ended) el.play().catch(() => {});
+      }, 500);
+      el.onended = () => finish(true);
+      el.onerror = () => finish(false);
+      el.src = url;
+      el.play().catch((e: Error) => e.name === "NotAllowedError" && finish(false));
     });
 
   const drain = useCallback(async () => {
@@ -270,6 +310,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
             await sleep(120);
             continue;
           }
+          if (clip) setVoiceOk(false); // shows the help card; cleared if the phone's own voice takes over
           await speak(ev.lines[li], speakers); // no recording: the phone's own voice
           await sleep(180);
         }
@@ -328,7 +369,12 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     joinedRef.current = true;
     setJoined(true);
     setVoiceOk(null);
-    if (typeof speechSynthesis !== "undefined") {
+    unlockVoice();
+    const last = eventsRef.current[eventsRef.current.length - 1];
+    // With recordings to play, leave the phone's own voice alone: on iPhones it can cut the recording off.
+    if (last?.audio?.length) {
+      cast.current = {};
+    } else if (typeof speechSynthesis !== "undefined") {
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       cast.current = {};
       speechSynthesis.onvoiceschanged = () => (cast.current = {});
@@ -350,7 +396,6 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
       ctx.current?.resume().catch(() => {});
     } catch {}
     // Read the latest call so you hear where the round stands right away.
-    const last = eventsRef.current[eventsRef.current.length - 1];
     if (last) {
       queue.current.push(last);
       drain();
@@ -366,6 +411,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   const replay = (ev: FeedEvent) => {
     if (!joinedRef.current) return join();
     queue.current = [];
+    unlockVoice();
     ctx.current?.resume().catch(() => {});
     if (ev.audio?.length || typeof speechSynthesis === "undefined") {
       queue.current.push(ev);
@@ -397,6 +443,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     document.addEventListener("visibilitychange", again);
     return () => {
       document.removeEventListener("visibilitychange", again);
+      voiceEl.current?.pause();
       wake.current?.release().catch(() => {});
       if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     };
