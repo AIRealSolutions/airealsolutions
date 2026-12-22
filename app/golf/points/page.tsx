@@ -5,7 +5,7 @@ import styles from "../golf.module.css";
 
 export const metadata = {
   title: "Dots scorecard",
-  description: "Black Belt vs White Belt: best ball, birdies, sand saves and closest to the hole.",
+  description: "Black Belt vs White Belt: best ball, birdies, sandies and greenies.",
 };
 
 export default async function PointsPage() {

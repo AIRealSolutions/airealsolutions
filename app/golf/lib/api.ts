@@ -31,8 +31,7 @@ export type SavedHole = {
   comment: string | null;
   extras?: {
     sandSaves?: number[];
-    regulation?: number[]; // seats credited; missing on rounds from before credits were by player
-    putts?: number[];
+    putts?: number[]; // seats credited; missing on rounds from before credits were by player
     closest?: number | null;
     bestBall?: "black" | "white" | null;
     teamPoints?: { black: number; white: number };
@@ -95,7 +94,6 @@ export type PointsRulesSetting = {
   eagleBonus: number;
   sandSave: number;
   closest: number;
-  regulation: number;
   putt: number;
   nassauFront: number;
   nassauBack: number;
@@ -118,7 +116,7 @@ export const DEFAULT_SETTINGS: GolfSettings = {
   games: {
     points: {
       enabled: true,
-      rules: { bestBall: 1, birdie: 1, eagleBonus: 1, sandSave: 1, closest: 1, regulation: 0, putt: 0, nassauFront: 0, nassauBack: 0, nassauTotal: 0 },
+      rules: { bestBall: 1, birdie: 1, eagleBonus: 1, sandSave: 1, closest: 1, putt: 0, nassauFront: 0, nassauBack: 0, nassauTotal: 0 },
     },
     wolf: { enabled: true, rules: { teamWin: 2, opponentsWin: 3, loneWin: 4, loneLoss: 1 } },
   },

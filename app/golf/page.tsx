@@ -40,8 +40,7 @@ export default async function GolfHome() {
             <li>Best ball on each hole: {t.bestBall} dot.</li>
             <li>Birdie {t.birdie}. Eagle or better {t.birdie + t.eagleBonus}.</li>
             <li>
-              Sandy {t.sandSave}. Closest to the hole {t.closest}.
-              {t.regulation > 0 && ` Green in regulation ${t.regulation}.`}
+              Sandy {t.sandSave}. Greenie (closest to the hole on par 3s) {t.closest}.
               {t.putt > 0 && ` Putt ${t.putt}.`}
             </li>
             <li>Each team can keep its own score on its own phone.</li>

@@ -3,8 +3,8 @@
 //   Birdie                        -> +1 for the player's team
 //   Eagle or better               -> +1 more (2 total)
 //   Sand save                     -> +1
-//   Closest to the hole           -> +1 (one player per hole)
-//   Green in regulation, putt     -> credited to a player; worth dots only when given a value (default 0)
+//   Greenie ("regulation")        -> +1, closest to the hole on a par 3 (one player per hole)
+//   Putt                          -> credited to a player; worth dots only when given a value (default 0)
 // Teams can change every round; each player's record (W-L-T) is kept by name.
 
 export type Team = "black" | "white";
@@ -17,7 +17,7 @@ export const nassauOf = (rules: Partial<typeof POINTS_RULES> | undefined) => ({
   back: Number(rules?.nassauBack ?? 0),
   total: Number(rules?.nassauTotal ?? 0),
 });
-export const POINTS_RULES = { bestBall: 1, birdie: 1, eagleBonus: 1, sandSave: 1, closest: 1, regulation: 0, putt: 0, nassauFront: 0, nassauBack: 0, nassauTotal: 0 };
+export const POINTS_RULES = { bestBall: 1, birdie: 1, eagleBonus: 1, sandSave: 1, closest: 1, putt: 0, nassauFront: 0, nassauBack: 0, nassauTotal: 0 };
 export type PointsRules = typeof POINTS_RULES;
 
 export type PointsHoleInput = {
@@ -26,7 +26,6 @@ export type PointsHoleInput = {
   teams: Team[];
   sandSaves: boolean[];
   closest: number | null;
-  regulation?: boolean[];
   putts?: boolean[];
 };
 
@@ -39,19 +38,25 @@ export type PointsHoleOutcome = {
 
 const hasScore = (s: number | null | undefined): s is number => typeof s === "number" && s > 0;
 
-/** The three things credited to a player on each hole, by name. Kept as lists by seat. */
-export type CreditKey = "regulation" | "sandSaves" | "putts";
+/** The greenie, also called the regulation: closest to the hole, par 3s only. Stored as the hole's `closest` seat. */
+export const GREENIE = "Greenie";
+export const hasGreenie = (par: number) => par === 3;
+
+/** Credited to a player on any hole, by name. Kept as lists by seat. */
+export type CreditKey = "sandSaves" | "putts";
 export const CREDITS: { key: CreditKey; label: string }[] = [
-  { key: "regulation", label: "Regulation" },
   { key: "sandSaves", label: "Sandy" },
   { key: "putts", label: "Putt" },
 ];
-export const creditHelp = (par: number, scramble?: boolean) =>
-  `Regulation: on the green in ${Math.max(1, par - 2)}. Sandy: up and down from the sand. Putt: ${scramble ? "who made the putt" : "holed out with one putt"}.`;
+export const creditHelp = (scramble?: boolean) =>
+  `Sandy: up and down from the sand. Putt: ${scramble ? "who made the putt" : "holed out with one putt"}.`;
 
-/** Who got credit on a hole, e.g. [{ label: "Regulation", who: ["Marc"] }]. Leaves out empty ones. */
-export function creditsOf(hole: Pick<PointsHoleInput, CreditKey>, names: string[]) {
-  return CREDITS.map(({ key, label }) => ({ label, who: names.filter((_, seat) => hole[key]?.[seat]) })).filter((c) => c.who.length);
+/** Who got credit on a hole, e.g. [{ label: "Greenie", who: ["Marc"] }]. Leaves out empty ones. */
+export function creditsOf(hole: Pick<PointsHoleInput, CreditKey | "par" | "closest">, names: string[]) {
+  return [
+    { label: GREENIE, who: names.filter((_, seat) => hasGreenie(hole.par) && hole.closest === seat) },
+    ...CREDITS.map(({ key, label }) => ({ label, who: names.filter((_, seat) => hole[key]?.[seat]) })),
+  ].filter((c) => c.who.length);
 }
 
 /** Teams that still need a score on this hole (best ball needs one score per team). */
@@ -88,13 +93,9 @@ export function scorePointsHole(hole: PointsHoleInput, rules = POINTS_RULES): Po
       points[seat] += rules.sandSave;
       bonuses[seat].push("Sandy");
     }
-    if (hole.closest === seat) {
+    if (hasGreenie(hole.par) && hole.closest === seat) {
       points[seat] += rules.closest;
-      bonuses[seat].push("Closest");
-    }
-    if (hole.regulation?.[seat] && rules.regulation > 0) {
-      points[seat] += rules.regulation;
-      bonuses[seat].push("Regulation");
+      bonuses[seat].push("Greenie");
     }
     if (hole.putts?.[seat] && rules.putt > 0) {
       points[seat] += rules.putt;

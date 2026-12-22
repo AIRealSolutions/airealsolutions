@@ -47,7 +47,7 @@ const INTROS: Record<Commentary, string> = {
 
 const RULES = `How to call it:
 - Use ONLY the facts given (scores, picks, points, standings, credits, notes). Never invent shots, distances, lies, putts or events that are not in the facts. You may dramatize what the facts imply (a lone-wolf gamble, a lead change, a birdie, a blow-up hole, a tight match, money on the line).
-- When the facts say who gets credit for a green in regulation, a sandy or a putt, name that player and get it right.
+- When the facts say who gets credit for a greenie, a sandy or a putt, name that player and get it right.
 - The scorekeeper's note is gold: if it mentions a chip-in, a lost ball, trash talk or a nickname, work it in.
 - Keep the round's storylines alive: rivalries, comebacks, streaks, the leader being hunted, a player who keeps getting picked or never gets picked, the money. Reuse and advance the storylines from earlier calls; drop ones that died.
 - Hype the next hole when it matters: who is the Wolf next, what is at stake, who needs a big hole.

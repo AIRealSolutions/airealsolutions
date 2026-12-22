@@ -4,7 +4,7 @@ import { golfRpc } from "./api";
 import type { Commentary } from "./commentary";
 import { settleWolf, money } from "./settle";
 import { scoreHole, sides, totals, type HoleInput, type WolfRules } from "./wolf";
-import { TEAM_NAMES, creditsOf, nassauOf, scoreLabel, scorePointsHole, pointsTotals, type PointsHoleInput, type PointsRules, type Team } from "./points";
+import { GREENIE, TEAM_NAMES, creditsOf, nassauOf, scoreLabel, scorePointsHole, pointsTotals, type PointsHoleInput, type PointsRules, type Team } from "./points";
 
 export type Voice = "pbp" | "color" | "desk" | "host";
 export type CallLine = { voice: Voice; text: string };
@@ -202,7 +202,7 @@ export function dotsHoleCall(ctx: DotsCtx, index: number) {
     .filter(Boolean)
     .join("; ");
   const creditText = creditsOf(hole, names)
-    .map((c) => `${c.label === "Regulation" ? "green in regulation" : c.label.toLowerCase()}: ${c.who.join(", ")}`)
+    .map((c) => `${c.label === GREENIE ? "greenie, closest to the hole" : c.label.toLowerCase()}: ${c.who.join(", ")}`)
     .join("; ");
   const scores = ctx.scramble
     ? (["black", "white"] as Team[]).map((t) => `${TEAM_NAMES[t]} ${scoreWord(ch.par, hole.strokes[teams.indexOf(t)])}`).join(", ")

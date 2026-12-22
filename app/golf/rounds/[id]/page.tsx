@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { formatDate, golfRead, type Course, type SavedRound } from "../../lib/api";
 import { shotYards, type Spot } from "../../lib/geo";
 import { getPin } from "../../lib/pin";
-import { CREDITS, TEAM_NAMES, nassauOf, scoreLabel, type Team } from "../../lib/points";
+import { CREDITS, GREENIE, hasGreenie, TEAM_NAMES, nassauOf, scoreLabel, type Team } from "../../lib/points";
 import { money, settleDots, settleWolf } from "../../lib/settle";
 import { roundShotStats } from "../../lib/skill";
 import ShareButton from "./ShareButton";
@@ -86,8 +86,8 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   const shotsTracked = shotStats.some((s) => s.used > 0);
   const topShots = Math.max(0, ...shotStats.map((s) => s.used));
 
-  // Regulation, sandies and putts by player. Older captain's choice rounds kept sand saves by team, so they have no names.
-  const credited = isPoints && round.holes.some((h) => h.extras?.regulation);
+  // Greenies, sandies and putts by player. Older captain's choice rounds kept sand saves by team, so they have no names.
+  const credited = isPoints && round.holes.some((h) => h.extras?.putts);
   const creditCount = (seat: number, key: (typeof CREDITS)[number]["key"]) => round.holes.filter((h) => h.extras?.[key]?.includes(seat)).length;
 
   // GPS: where shots were hit from, measured against the course map. Captain's choice tracks each
@@ -211,6 +211,7 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                 <th className={styles.num}>Strokes</th>
                 {isPoints && <th className={styles.num}>Result</th>}
                 {hasMoney && <th className={styles.num}>{isPoints ? "Owes / wins" : `$${bet}/pt`}</th>}
+                {credited && <th className={styles.num}>{GREENIE}</th>}
                 {credited &&
                   CREDITS.map((c) => (
                     <th key={c.key} className={styles.num}>
@@ -236,6 +237,7 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                   <td className={styles.num}>{p.strokes}</td>
                   {isPoints && <td className={styles.num}>{p.result ? resultLabel[p.result] : ""}</td>}
                   {hasMoney && <td className={styles.num}>{money(payoutBySeat.get(p.seat) ?? 0)}</td>}
+                  {credited && <td className={styles.num}>{round.holes.filter((h) => hasGreenie(h.par) && h.extras?.closest === p.seat).length}</td>}
                   {credited &&
                     CREDITS.map((c) => (
                       <td key={c.key} className={styles.num}>
@@ -355,7 +357,7 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                       // Captain's choice has one column per team, so name the player who got each credit.
                       const credits = !isPoints
                         ? []
-                        : !ex.regulation
+                        : !ex.putts
                           ? [ex.sandSaves?.includes(p.seat) && "Sand"]
                           : CREDITS.map((c) => {
                               const seats = ex[c.key] ?? [];
@@ -363,7 +365,13 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                               const who = seats.filter((seat) => round.players.find((x) => x.seat === seat)?.team === p.team);
                               return who.length > 0 && `${c.label}: ${who.map(name).join(", ")}`;
                             });
-                      const notes = [label, ...credits, isPoints && ex.closest === p.seat && "Closest"].filter(Boolean);
+                      const closest = round.players.find((x) => x.seat === ex.closest);
+                      const greenie = !isPoints
+                        ? false
+                        : ex.putts && scramble
+                          ? closest?.team === p.team && closest && `${GREENIE}: ${closest.name}`
+                          : ex.closest === p.seat && (hasGreenie(h.par) ? GREENIE : "Closest"); // older rounds had it on every hole
+                      const notes = [label, ...credits, greenie].filter(Boolean);
                       const shots = scramble && p.team ? (ex.shots?.[p.team] ?? []) : [];
                       const yds = scramble && p.team ? shotYards((ex.shotSpots?.[p.team] ?? []) as (Spot | null)[], greenOf(h.number)) : [];
                       const ownYds = !scramble && isPoints ? shotYards((ex.seatSpots?.[p.seat] ?? []) as (Spot | null)[], greenOf(h.number)) : [];

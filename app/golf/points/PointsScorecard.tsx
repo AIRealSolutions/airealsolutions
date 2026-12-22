@@ -7,6 +7,8 @@ import PostRound from "../PostRound";
 import PlayerPicker from "../PlayerPicker";
 import {
   CREDITS,
+  GREENIE,
+  hasGreenie,
   creditHelp,
   creditsOf,
   nassauOf,
@@ -65,9 +67,8 @@ const DOT_FIELDS: [keyof DotRules, string][] = [
   ["birdie", "Birdie"],
   ["eagleBonus", "Extra for eagle or better"],
   ["sandSave", "Sandy (sand save)"],
-  ["regulation", "Green in regulation"],
   ["putt", "Putt"],
-  ["closest", "Closest to the hole"],
+  ["closest", "Greenie (closest on par 3s)"],
 ];
 type Draft = {
   scramble?: boolean; // captain's choice: one team score per hole
@@ -253,7 +254,7 @@ export default function PointsScorecard({
     const seen = aired.current!.holes;
     draft.holes.forEach((h, idx) => {
       if (!h.done || !h.other?.done || !isPointsHoleComplete(holeInputs[idx])) return;
-      const now = JSON.stringify([h.strokes, h.sandSaves, h.regulation, h.putts, closestOf(h), commentOf(h)]);
+      const now = JSON.stringify([h.strokes, h.sandSaves, h.putts, closestOf(h), commentOf(h)]);
       if (seen.get(idx) === now) return;
       seen.set(idx, now);
       if (!first) broadcast.holeDone(idx);
@@ -611,9 +612,8 @@ export default function PointsScorecard({
                 points: outcome.points,
                 extras: {
                   sandSaves: h.sandSaves.flatMap((on, seat) => (on ? [seat] : [])),
-                  regulation: (h.regulation ?? []).flatMap((on, seat) => (on ? [seat] : [])),
                   putts: (h.putts ?? []).flatMap((on, seat) => (on ? [seat] : [])),
-                  closest: h.closest,
+                  closest: hasGreenie(h.par) ? h.closest : null,
                   bestBall: outcome.bestBall,
                   teamPoints: outcome.teamPoints,
                   ...(draft.scramble ? { shots: { black: shotsFor(draft.holes[i], "black"), white: shotsFor(draft.holes[i], "white") } } : {}),
@@ -672,6 +672,7 @@ export default function PointsScorecard({
                   <th>Team</th>
                   <th className={styles.num}>Strokes</th>
                   {hasMoney && <th className={styles.num}>Owes / wins</th>}
+                  <th className={styles.num}>{GREENIE}</th>
                   {CREDITS.map((c) => (
                     <th key={c.key} className={styles.num}>
                       {c.label}
@@ -690,6 +691,7 @@ export default function PointsScorecard({
                       {completed.reduce((sum, { h }) => sum + (h.strokes[draft.scramble ? captains[teams[i]] : i] ?? 0), 0)}
                     </td>
                     {hasMoney && <td className={styles.num}>{money(dots.perPlayer[i])}</td>}
+                    <td className={styles.num}>{completed.filter(({ h }) => hasGreenie(h.par) && h.closest === i).length}</td>
                     {CREDITS.map((c) => (
                       <td key={c.key} className={styles.num}>
                         {completed.filter(({ h }) => h[c.key]?.[i]).length}
@@ -755,7 +757,7 @@ export default function PointsScorecard({
     const list = names.map((_, j) => entry[key]?.[j] ?? false);
     updateHole(i, { [key]: list.map((v, j) => (j === seat ? !v : draft.scramble && teams[j] === teams[seat] ? false : v)) });
   };
-  const creditLines = creditsOf(entry, names);
+  const creditLines = creditsOf(holeInputs[i], names);
   const theirs = split ? otherTeam(split.mine) : null;
   const theirSeats = theirs ? (draft.scramble ? [captains[theirs]] : names.map((_, seat) => seat).filter((seat) => teams[seat] === theirs)) : [];
 
@@ -893,7 +895,7 @@ export default function PointsScorecard({
             </fieldset>
           ))}
         <p className={styles.holeMeta} style={{ marginTop: 10 }}>
-          {creditHelp(hole.par, draft.scramble)}
+          {creditHelp(draft.scramble)}
         </p>
 
         {theirs && (
@@ -903,7 +905,7 @@ export default function PointsScorecard({
             </p>
             <p style={{ margin: "6px 0 0" }}>
               {theirSeats.map((seat) => `${rowName(seat)} ${entry.strokes[seat] ?? "–"}`).join(" · ")}
-              {entry.other?.closest !== null && entry.other?.closest !== undefined ? ` · Closest: ${rowName(entry.other.closest)}` : ""}
+              {hasGreenie(hole.par) && typeof entry.other?.closest === "number" ? ` · ${GREENIE}: ${names[entry.other.closest]}` : ""}
             </p>
             {entry.other?.comment && <p className={styles.comment}>“{entry.other.comment}”</p>}
           </div>
@@ -972,25 +974,32 @@ export default function PointsScorecard({
             );
           })}
 
-        <p className={styles.holeMeta} style={{ marginTop: 14, marginBottom: 6 }}>
-          Closest to the hole
-        </p>
-        <div className={styles.chips}>
-          {rowSeats.map((seat) => (
-            <button
-              type="button"
-              key={seat}
-              className={`${styles.chip} ${entry.closest === seat ? styles.chipOn : ""}`}
-              onClick={() => updateHole(i, { closest: entry.closest === seat ? null : seat })}
-            >
-              {rowName(seat)}
-            </button>
-          ))}
-        </div>
+        {hasGreenie(hole.par) && (
+          <div role="group" aria-label={GREENIE}>
+            <p className={styles.holeMeta} style={{ marginTop: 14, marginBottom: 6 }}>
+              <strong>{GREENIE}</strong> (regulation): who is closest to the hole?
+            </p>
+            <div className={styles.chips}>
+              {names.map((nm, seat) =>
+                myTeams.includes(teams[seat]) ? (
+                  <button
+                    type="button"
+                    key={seat}
+                    aria-pressed={entry.closest === seat}
+                    className={`${styles.chip} ${entry.closest === seat ? styles.chipOn : ""}`}
+                    onClick={() => updateHole(i, { closest: entry.closest === seat ? null : seat })}
+                  >
+                    {nm}
+                  </button>
+                ) : null,
+              )}
+            </div>
+          </div>
+        )}
 
-        {closestClash(entry) && (
+        {hasGreenie(hole.par) && closestClash(entry) && (
           <p className={styles.waiting} role="status">
-            Both teams claimed closest to the hole, so nobody gets the dot. One team needs to tap theirs off.
+            Both teams claimed the greenie, so nobody gets the dot. One team needs to tap theirs off.
           </p>
         )}
 

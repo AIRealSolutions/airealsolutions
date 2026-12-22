@@ -35,7 +35,7 @@ export default async function LeaderboardPage({
         </h1>
         <p className={styles.lead}>
           {game === "points"
-            ? "Teams change every round, so each player's record follows them. Dots are a team score: best ball, birdies, eagles, sand saves and closest to the hole all count for the team."
+            ? "Teams change every round, so each player's record follows them. Dots are a team score: best ball, birdies, eagles, sandies and greenies all count for the team."
             : "Total Wolf points across every posted round."}{" "}
           Players are matched by name.
         </p>

@@ -9,9 +9,8 @@ import type { ShotLog } from "./skill";
 export type HoleEntry = {
   strokes: (number | null)[];
   sandSaves: boolean[];
-  regulation?: boolean[]; // green in regulation, by seat
   putts?: boolean[]; // captain's choice: who made the putt; regular rounds: one-putted
-  closest: number | null;
+  closest: number | null; // greenie: closest to the hole on a par 3
   comment: string;
   shots?: ShotLog; // captain's choice: whose ball the team used, shot by shot
   spots?: SpotLog; // GPS: where each of those shots was hit from
@@ -24,7 +23,6 @@ export type HoleEntry = {
 export type Side = {
   strokes: (number | null)[];
   sandSaves: boolean[];
-  regulation: boolean[];
   putts: boolean[];
   closest: number | null;
   comment: string;
@@ -54,7 +52,6 @@ export const teamCardHref = (code: string) => `/golf/team/${encodeURIComponent(c
 export const blankEntry = (players: number): HoleEntry => ({
   strokes: Array(players).fill(null),
   sandSaves: Array(players).fill(false),
-  regulation: Array(players).fill(false),
   putts: Array(players).fill(false),
   closest: null,
   comment: "",
@@ -75,7 +72,6 @@ export function cleanSide(raw: Partial<Side> | null | undefined, team: Team, tea
       return t === team && typeof s === "number" && s >= 1 && s <= 15 ? Math.round(s) : null;
     }),
     sandSaves: flags(r.sandSaves),
-    regulation: flags(r.regulation),
     putts: flags(r.putts),
     closest: own(r.closest) ? r.closest : null,
     comment: typeof r.comment === "string" ? r.comment.slice(0, 500) : "",
@@ -96,7 +92,6 @@ export function putSide(h: HoleEntry, side: Side, team: Team, teams: Team[], min
     ...h,
     strokes: pick(side.strokes, h.strokes, null),
     sandSaves: pick(side.sandSaves, h.sandSaves, false),
-    regulation: pick(side.regulation, h.regulation, false),
     putts: pick(side.putts, h.putts, false),
     shots: { ...h.shots, [team]: side.shots },
     spots: { ...h.spots, [team]: side.spots },
@@ -108,7 +103,7 @@ export function putSide(h: HoleEntry, side: Side, team: Team, teams: Team[], min
 }
 
 export const closestClash = (h: HoleEntry) => h.closest !== null && (h.other?.closest ?? null) !== null;
-/** Closest to the hole goes to one player. If both teams claim it, nobody gets it until one lets go. */
+/** The greenie goes to one player. If both teams claim it, nobody gets it until one lets go. */
 export const closestOf = (h: HoleEntry) => (closestClash(h) ? null : (h.closest ?? h.other?.closest ?? null));
 export const commentOf = (h: HoleEntry) =>
   [h.comment, h.other?.comment ?? ""].map((c) => c.trim()).filter(Boolean).join(" / ").slice(0, 500);
