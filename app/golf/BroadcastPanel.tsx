@@ -8,6 +8,7 @@ import { SITE_URL, PIN_STORAGE_KEY } from "./lib/api";
 import { liveHref, sendCall, startBroadcast, type CallLine, type EventKind, type Standings } from "./lib/broadcast";
 import { COMMENTARY, COMMENTARY_KEYS, toCommentary, type Commentary } from "./lib/commentary";
 import LivePlayer from "./live/LivePlayer";
+import { unlockSound } from "./live/sound";
 import styles from "./golf.module.css";
 
 const HOST_KEY = "golfbuddy.broadcast.host.v1";
@@ -24,6 +25,7 @@ type HostState = {
   ai: boolean;
   ended?: boolean;
   style?: Commentary;
+  sound?: boolean; // play the calls on this phone too
 };
 
 type Status = { tone: "ok" | "busy" | "warn"; text: string } | null;
@@ -84,6 +86,23 @@ export function useBroadcast(opts: {
       setHost(saved);
     }
   }, [opts.roundKey]);
+
+  // After a reload the phone needs a tap before it may play sound again; any tap on the page will do.
+  useEffect(() => {
+    if (!host?.sound || listenHere) return;
+    const onTap = () => {
+      unlockSound();
+      setListenHere(true);
+    };
+    document.addEventListener("click", onTap, { once: true });
+    return () => document.removeEventListener("click", onTap);
+  }, [host?.code, host?.sound, listenHere]);
+
+  const setSound = (on: boolean) => {
+    if (on) unlockSound();
+    setListenHere(on);
+    if (hostRef.current) update({ ...hostRef.current, sound: on });
+  };
 
   const update = (next: HostState | null) => {
     hostRef.current = next;
@@ -150,6 +169,7 @@ export function useBroadcast(opts: {
   );
 
   const goLive = async () => {
+    unlockSound(); // must happen inside the tap
     setStarting(true);
     setStatus(null);
     try {
@@ -164,7 +184,8 @@ export function useBroadcast(opts: {
         players: opts.players,
         musicUrl: musicUrl.trim() || undefined,
       });
-      update({ code, hostKey, roundKey: opts.roundKey, sent: {}, ai: true, style });
+      update({ code, hostKey, roundKey: opts.roundKey, sent: {}, ai: true, style, sound: true });
+      setListenHere(true);
       pending.current = {};
       send("start", {
         facts: opts.startFacts(),
@@ -243,7 +264,8 @@ export function useBroadcast(opts: {
   const statusColor = status?.tone === "warn" ? "#991b1b" : status?.tone === "busy" ? "var(--muted)" : "var(--green)";
 
   const panel = (
-    <section className={styles.card}>
+    // The key keeps the player running when the scorecard moves between playing and review.
+    <section key="broadcast" className={styles.card}>
       <div className={styles.holeHead}>
         <h2>📣 Broadcast {host && !host.ended ? <span style={{ color: "#dc2626", fontSize: "0.9rem" }}>● LIVE</span> : null}</h2>
         <button type="button" className={styles.textButton} onClick={() => setOpen(!open)}>
@@ -281,6 +303,18 @@ export function useBroadcast(opts: {
               </button>
             </div>
           </div>
+          <button
+            type="button"
+            aria-pressed={listenHere}
+            className={`${styles.chip} ${listenHere ? styles.chipOn : ""}`}
+            style={{ marginTop: 12 }}
+            onClick={(e) => {
+              e.nativeEvent.stopImmediatePropagation(); // this tap decides, not the any-tap restart above
+              setSound(!listenHere);
+            }}
+          >
+            {listenHere ? "🔊 Announcers are on for this phone" : "🔇 Turn on the announcers on this phone"}
+          </button>
           {status && (
             <p role="status" style={{ color: statusColor, margin: "12px 0 0" }}>
               {status.text}
@@ -320,10 +354,6 @@ export function useBroadcast(opts: {
               Open the listener page
             </a>
             {" · "}
-            <button type="button" className={styles.textButton} onClick={() => setListenHere(!listenHere)}>
-              {listenHere ? "Stop playing here" : "Play the calls and music on this phone"}
-            </button>
-            {" · "}
             <button
               type="button"
               className={styles.textButton}
@@ -334,12 +364,13 @@ export function useBroadcast(opts: {
               Leave broadcast
             </button>
           </p>
-          {listenHere && (
-            <div style={{ marginTop: 14 }}>
-              <LivePlayer code={host.code} compact />
-            </div>
-          )}
         </>
+      )}
+      {/* Outside the part that hides, so "Hide" doesn't silence the announcers. */}
+      {host && listenHere && (
+        <div style={{ marginTop: 14, display: open ? undefined : "none" }}>
+          <LivePlayer key={host.code} code={host.code} compact autoJoin />
+        </div>
       )}
     </section>
   );

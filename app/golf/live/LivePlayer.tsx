@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { audioHref, getFeed, VOICE_ROLES, type CallLine, type Feed, type FeedEvent, type Voice } from "../lib/broadcast";
 import { COMMENTARY, speakerName, toCommentary, type Commentary } from "../lib/commentary";
+import { sound, unlockSound } from "./sound";
 import styles from "../golf.module.css";
 
 const POLL_MS = 3000;
@@ -14,27 +15,6 @@ const MUSIC_KEY = "golfbuddy.live.music.v1";
 
 type Track = { name: string; url: string };
 type Speaker = { voice: SpeechSynthesisVoice | null; pitch: number; rate: number };
-
-/** A tenth of a second of silence. Playing it inside a tap lets the same player speak later without one. */
-const silence = () => {
-  const n = 800;
-  const view = new DataView(new ArrayBuffer(44 + n));
-  const text = (at: number, t: string) => [...t].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
-  text(0, "RIFF");
-  view.setUint32(4, 36 + n, true);
-  text(8, "WAVEfmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, 8000, true);
-  view.setUint32(28, 8000, true);
-  view.setUint16(32, 1, true);
-  view.setUint16(34, 8, true);
-  text(36, "data");
-  view.setUint32(40, n, true);
-  for (let i = 0; i < n; i++) view.setUint8(44 + i, 128);
-  return new Blob([view], { type: "audio/wav" });
-};
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -133,7 +113,7 @@ async function speak(line: CallLine, cast: Record<Voice, Speaker>): Promise<void
   await sayOnce(line.text, { voice: null, pitch: sp.pitch, rate: sp.rate });
 }
 
-export default function LivePlayer({ code, compact = false }: { code: string; compact?: boolean }) {
+export default function LivePlayer({ code, compact = false, autoJoin = false }: { code: string; compact?: boolean; autoJoin?: boolean }) {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [events, setEvents] = useState<FeedEvent[]>([]);
   const [missing, setMissing] = useState(false);
@@ -159,7 +139,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   const gain = useRef<GainNode | null>(null);
   const wired = useRef<HTMLAudioElement | null>(null);
   const volumeRef = useRef(0.7);
-  const voiceEl = useRef<HTMLAudioElement | null>(null);
+  const alive = useRef(true);
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
   const cast = useRef<Partial<Record<Commentary, Record<Voice, Speaker>>>>({});
   const castFor = (style: unknown) => (cast.current[toCommentary(style)] ??= castVoices(toCommentary(style)));
@@ -223,19 +203,6 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   /* ---------- Recorded announcer voices ---------- */
   // These play through one ordinary audio player, unlocked by the join tap. Web Audio (the chime) is muted by
   // an iPhone's silent switch and can be cut off when the phone's own voice speaks; an audio player is not.
-  const unlockVoice = () => {
-    try {
-      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-      if (session) session.type = "playback";
-    } catch {}
-    if (voiceEl.current) return;
-    const el = new Audio();
-    voiceEl.current = el;
-    const url = URL.createObjectURL(silence());
-    el.src = url;
-    el.play().catch((e: Error) => e.name === "NotAllowedError" && (voiceEl.current = null)); // still locked: the next tap tries again
-  };
-
   const loadRecordings = (ev: FeedEvent): Promise<(Blob | null)[]> => {
     const have = new Set(ev.audio ?? []);
     return Promise.all(
@@ -254,7 +221,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   /** Plays one recorded line. Resolves true only when it really played to the end. */
   const playClip = (clip: Blob) =>
     new Promise<boolean>((resolve) => {
-      const el = voiceEl.current ?? (voiceEl.current = new Audio());
+      const el = sound.voice ?? (sound.voice = new Audio());
       const url = URL.createObjectURL(clip);
       let last = 0;
       let stuck = 0;
@@ -267,6 +234,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
       };
       // Another app or a call can stop the player without an error: nudge it, then give up after 4 seconds.
       const watch = setInterval(() => {
+        if (!alive.current) return finish(false);
         if (el.currentTime > last) {
           last = el.currentTime;
           stuck = 0;
@@ -288,6 +256,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
       while (queue.current.length) {
         const ev = queue.current.shift()!;
         setNowCalling(ev);
+        if (joinedRef.current) sound.heard = Math.max(sound.heard, ev.id);
         if (!joinedRef.current || !callsOnRef.current) continue;
         const el = audioEl.current;
         const playing = el && !el.paused;
@@ -303,13 +272,14 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
         const clips = await recordings;
         const speakers = castFor(ev.data?.style);
         for (let li = 0; li < ev.lines.length; li++) {
-          if (!callsOnRef.current) break;
+          if (!alive.current || !callsOnRef.current) break;
           const clip = clips[li];
           if (clip && (await playClip(clip))) {
             setVoiceOk(true);
             await sleep(120);
             continue;
           }
+          if (!alive.current) break;
           if (clip) setVoiceOk(false); // shows the help card; cleared if the phone's own voice takes over
           await speak(ev.lines[li], speakers); // no recording: the phone's own voice
           await sleep(180);
@@ -345,8 +315,11 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
           lastId.current = f.events[f.events.length - 1].id;
           setEvents((prev) => [...prev, ...f.events].slice(-80));
           // Calls made before you tuned in are shown, not read out.
-          if (!first) {
-            queue.current.push(...f.events);
+          // (With sound already on, the latest one is read so you hear where the round stands.)
+          const latest = f.events[f.events.length - 1];
+          const unread = !first ? f.events : joinedRef.current && latest.id > sound.heard ? [latest] : [];
+          if (unread.length) {
+            queue.current.push(...unread);
             drain();
           }
         }
@@ -369,10 +342,11 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     joinedRef.current = true;
     setJoined(true);
     setVoiceOk(null);
-    unlockVoice();
+    unlockSound();
+    ctx.current = sound.chime;
     const last = eventsRef.current[eventsRef.current.length - 1];
     // With recordings to play, leave the phone's own voice alone: on iPhones it can cut the recording off.
-    if (last?.audio?.length) {
+    if (autoJoin || last?.audio?.length) {
       cast.current = {};
     } else if (typeof speechSynthesis !== "undefined") {
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
@@ -390,11 +364,6 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     } else {
       setVoiceOk(false);
     }
-    try {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!ctx.current && AC) ctx.current = new AC();
-      ctx.current?.resume().catch(() => {});
-    } catch {}
     // Read the latest call so you hear where the round stands right away.
     if (last) {
       queue.current.push(last);
@@ -411,7 +380,7 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
   const replay = (ev: FeedEvent) => {
     if (!joinedRef.current) return join();
     queue.current = [];
-    unlockVoice();
+    unlockSound();
     ctx.current?.resume().catch(() => {});
     if (ev.audio?.length || typeof speechSynthesis === "undefined") {
       queue.current.push(ev);
@@ -430,6 +399,12 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     }, 300);
   };
 
+  // Sound was already unlocked by a tap on the scorecard: start listening without asking for another.
+  useEffect(() => {
+    alive.current = true;
+    if (autoJoin) join();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Keep the screen awake again after the phone comes back to this tab.
   useEffect(() => {
     const again = async () => {
@@ -443,7 +418,11 @@ export default function LivePlayer({ code, compact = false }: { code: string; co
     document.addEventListener("visibilitychange", again);
     return () => {
       document.removeEventListener("visibilitychange", again);
-      voiceEl.current?.pause();
+      alive.current = false;
+      joinedRef.current = false;
+      queue.current = [];
+      sound.voice?.pause();
+      audioEl.current?.pause();
       wake.current?.release().catch(() => {});
       if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     };
