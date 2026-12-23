@@ -800,3 +800,65 @@ a.bannerCard:hover {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Hole screen: one box per score */
+.scoreBox {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.scoreTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.scoreTop strong {
+  font-size: 1.15rem;
+}
+.scoreTop small {
+  display: block;
+  min-height: 1.5em;
+  color: var(--muted);
+}
+.scoreTop .scoreGood {
+  color: var(--gold);
+  font-weight: 800;
+}
+.scoreTop .stepper {
+  flex-shrink: 0;
+}
+.scoreTop .stepper button {
+  width: 56px;
+  height: 56px;
+}
+.scoreTop .stepper output {
+  font-size: 1.9rem;
+}
+.creditRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.creditRow > span {
+  width: 62px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.shotList {
+  margin-top: 12px;
+}
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.extras .chip {
+  padding: 8px 12px;
+  margin: 0;
+}
+.holeHead .foldTitle {
+  font-size: 1.15rem;
+}

@@ -46,7 +46,6 @@ export type CreditKey = "sandSaves";
 export const CREDITS: { key: CreditKey; label: string }[] = [
   { key: "sandSaves", label: "Sandy" },
 ];
-export const CREDIT_HELP = "Sandy: up and down from the sand.";
 
 /** Who got credit on a hole, e.g. [{ label: "Greenie", who: ["Marc"] }]. Leaves out empty ones. */
 export function creditsOf(hole: Pick<PointsHoleInput, CreditKey | "par" | "closest">, names: string[]) {
@@ -71,6 +70,13 @@ export function scoreLabel(par: number, strokes: number | null | undefined) {
   if (diff === -2) return "Eagle";
   if (diff === -1) return "Birdie";
   return null;
+}
+
+/** What the number means, for the scorecard: "Birdie", "Par", "Bogey", "+3"… */
+export function scoreWord(par: number, strokes: number | null | undefined) {
+  if (!hasScore(strokes)) return "";
+  const diff = strokes - par;
+  return scoreLabel(par, strokes) ?? ["Par", "Bogey", "Double bogey"][diff] ?? `+${diff}`;
 }
 
 export function scorePointsHole(hole: PointsHoleInput, rules = POINTS_RULES): PointsHoleOutcome | null {

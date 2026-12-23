@@ -46,6 +46,8 @@ export default function SplitPanel({
   onStart: (mine: Team) => Promise<void>;
   onStop: () => void;
 }) {
+  const [open, setOpen] = useState<boolean | null>(null); // closed until needed; open once the card is split
+  const shown = open ?? Boolean(split);
   const [mine, setMine] = useState<Team>("black");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -82,8 +84,13 @@ export default function SplitPanel({
 
   return (
     <section className={styles.card}>
-      <h2>📱 Each team keeps its own score</h2>
-      {!split ? (
+      <div className={styles.holeHead}>
+        <h2 className={styles.foldTitle}>📱 Score on two phones</h2>
+        <button type="button" className={styles.textButton} aria-expanded={shown} aria-label={shown ? "Hide two-phone scoring" : "Open two-phone scoring"} onClick={() => setOpen(!shown)}>
+          {shown ? "Hide" : "Open"}
+        </button>
+      </div>
+      {!shown ? null : !split ? (
         <>
           <p className={styles.muted}>
             The other team opens the card on their phone and enters only their side. You enter yours, and both phones show the match.
