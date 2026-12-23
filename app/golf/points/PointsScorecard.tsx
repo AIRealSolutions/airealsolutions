@@ -9,7 +9,6 @@ import {
   CREDITS,
   GREENIE,
   hasGreenie,
-  CREDIT_HELP,
   creditsOf,
   nassauOf,
   TEAM_NAMES,
@@ -18,6 +17,7 @@ import {
   teamsWaiting,
   pointsTotals,
   scoreLabel,
+  scoreWord,
   scorePointsHole,
   type CreditKey,
   type PointsHoleInput,
@@ -71,6 +71,7 @@ const DOT_FIELDS: [keyof DotRules, string][] = [
 ];
 type Draft = {
   scramble?: boolean; // captain's choice: one team score per hole
+  trackShots?: boolean; // captain's choice: also record whose shot the team used
   bet?: RoundBet;
   rules?: Partial<DotRules>;
   phase: "setup" | "play" | "review";
@@ -285,6 +286,7 @@ export default function PointsScorecard({
   // GPS: live position while turned on (rangefinder + shot marking).
   const gps = useGps();
   const [marking, setMarking] = useState<string | null>(null);
+  const [commentHole, setCommentHole] = useState<number | null>(null); // the hole whose comment box is open
 
   /** Regular rounds: where each player's own shots were hit from (one list per seat). */
   const seatSpotsFor = (h: HoleEntry, seat: number): (Spot | null)[] => {
@@ -506,6 +508,12 @@ export default function PointsScorecard({
             <input type="checkbox" checked={Boolean(draft.scramble)} onChange={(e) => update({ scramble: e.target.checked })} />
             <span>Captain&apos;s choice (one team score per hole)</span>
           </label>
+          {draft.scramble && (
+            <label className={styles.checkRow}>
+              <input type="checkbox" checked={Boolean(draft.trackShots)} onChange={(e) => update({ trackShots: e.target.checked })} />
+              <span>Track who made each shot (optional, for player stats)</span>
+            </label>
+          )}
           <details className={styles.rulesBox}>
             <summary>Dot values for this round</summary>
             {DOT_FIELDS.map(([key, label]) => (
@@ -740,6 +748,9 @@ export default function PointsScorecard({
   const hole = course.holes[i];
   const entry = draft.holes[i];
   const outcome = scorePointsHole(holeInputs[i], rules);
+  const commentOpen = commentHole === i;
+  // Rounds already under way with shots picked keep tracking until it is turned off.
+  const tracking = Boolean(draft.scramble) && (draft.trackShots ?? draft.holes.some((h) => TEAMS.some((t) => h.shots?.[t]?.some((x) => typeof x === "number"))));
   const setStroke = (seat: number, delta: number) => {
     const current = entry.strokes[seat] ?? hole.par;
     const next = entry.strokes[seat] === null ? hole.par : Math.min(15, Math.max(1, current + delta));
@@ -756,9 +767,60 @@ export default function PointsScorecard({
     const list = names.map((_, j) => entry[key]?.[j] ?? false);
     updateHole(i, { [key]: list.map((v, j) => (j === seat ? !v : draft.scramble && teams[j] === teams[seat] ? false : v)) });
   };
-  const creditLines = creditsOf(holeInputs[i], names);
   const theirs = split ? otherTeam(split.mine) : null;
   const theirSeats = theirs ? (draft.scramble ? [captains[theirs]] : names.map((_, seat) => seat).filter((seat) => teams[seat] === theirs)) : [];
+
+  // The other phone's credits, as they claimed them (the greenie shows even while both teams claim it).
+  const theirCredits = theirs
+    ? creditsOf({ ...holeInputs[i], closest: entry.other?.closest ?? null }, names)
+        .map((c) => ({ ...c, who: c.who.filter((nm) => teams[names.indexOf(nm)] === theirs) }))
+        .filter((c) => c.who.length)
+    : [];
+
+  /** Captain's choice extras: whose shot the team used (when tracking) and GPS marks (when GPS is on). */
+  const teamShots = (team: Team, members: number[]) => {
+    if (!tracking && !gps.on) return null;
+    const list = shotsFor(entry, team);
+    const spots = spotsFor(entry, team);
+    const dist = shotYards(spots, hole.green);
+    const open = spots.findIndex((x) => !x);
+    const setShot = (k: number, seat: number) =>
+      updateHole(i, { shots: { ...entry.shots, [team]: list.map((v, j) => (j === k ? (v === seat ? null : seat) : v)) } });
+    return (
+      <div className={styles.shotList} role="group" aria-label={`Shots, ${TEAM_NAMES[team]}`}>
+        {tracking && <small className={styles.muted}>{list.length ? "Who made each shot?" : "Enter the score, then tap who made each shot."}</small>}
+        {gps.on && (
+          <p style={{ margin: "4px 0 8px" }}>
+            <button type="button" className={styles.markButton} disabled={marking !== null} onClick={() => void markShot(i, team)}>
+              {marking === team ? "Getting GPS…" : `📍 Shot ${(open >= 0 ? open : list.length) + 1} from here`}
+            </button>
+          </p>
+        )}
+        {list.map((picked, k) =>
+          tracking || spots[k] ? (
+            <div className={styles.shotRow} key={k}>
+              <span>{shotLabel(k, list.length, hole.par)}</span>
+              <div className={styles.chips} style={{ margin: 0, alignItems: "center" }}>
+                {tracking &&
+                  members.map((seat) => (
+                    <button
+                      type="button"
+                      key={seat}
+                      aria-pressed={picked === seat}
+                      className={`${styles.chip} ${styles.chipSmall} ${picked === seat ? styles.chipOn : ""}`}
+                      onClick={() => setShot(k, seat)}
+                    >
+                      {names[seat]}
+                    </button>
+                  ))}
+                {spots[k] && <small className={styles.spotOn}>{dist[k] !== null ? `${dist[k]} yds` : "📍"}</small>}
+              </div>
+            </div>
+          ) : null,
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className={styles.scorecard}>
@@ -769,230 +831,127 @@ export default function PointsScorecard({
           <span className={styles.holeMeta}>
             Par {hole.par}
             {hole.handicap ? ` · HCP ${hole.handicap}` : ""}
+            {yards ? ` · ${yards}` : ""}
           </span>
         </div>
-        {yards && <p className={styles.holeMeta}>{yards}</p>}
-        {!outcome && (
-          <p className={styles.waiting} role="status">
-            {teamsWaiting(holeInputs[i]).map((t) => TEAM_NAMES[t]).join(" and ")} still{" "}
-            {teamsWaiting(holeInputs[i]).length > 1 ? "need" : "needs"} a score.{" "}
-            {draft.scramble
-              ? "Enter one team score per hole."
-              : "One score per team is enough; players who picked up can stay blank."}{" "}
-            Tap + or − to enter one (the first tap sets par).
-          </p>
-        )}
         {split && <SyncLine sync={sync} guest={Boolean(guest)} />}
+        {(gps.on || gps.error) && (
+          <GpsPanel
+            gps={gps}
+            tee={hole.tee}
+            green={hole.green}
+            shots={
+              draft.scramble
+                ? TEAMS.flatMap((team) => {
+                    const picks = shotsFor(entry, team);
+                    return spotsFor(entry, team).flatMap((spot, k): MapShot[] =>
+                      spot
+                        ? [
+                            {
+                              spot,
+                              label: picks[k] !== null && picks[k] !== undefined ? names[picks[k]!].slice(0, 1).toUpperCase() : String(k + 1),
+                              color: team === "black" ? "#111827" : "#ffffff",
+                            },
+                          ]
+                        : [],
+                    );
+                  })
+                : names.flatMap((nm, seat) =>
+                    seatSpotsFor(entry, seat).flatMap((spot): MapShot[] =>
+                      spot ? [{ spot, label: nm.slice(0, 1).toUpperCase(), color: SEAT_COLORS[seat % SEAT_COLORS.length] }] : [],
+                    ),
+                  )
+            }
+          />
+        )}
 
-        <GpsPanel
-          gps={gps}
-          tee={hole.tee}
-          green={hole.green}
-          hint="Yards to the green, and mark where each shot is hit from."
-          shots={
-            draft.scramble
-              ? TEAMS.flatMap((team) => {
-                  const picks = shotsFor(entry, team);
-                  return spotsFor(entry, team).flatMap((spot, k): MapShot[] =>
-                    spot
-                      ? [
-                          {
-                            spot,
-                            label: picks[k] !== null && picks[k] !== undefined ? names[picks[k]!].slice(0, 1).toUpperCase() : String(k + 1),
-                            color: team === "black" ? "#111827" : "#ffffff",
-                          },
-                        ]
-                      : [],
-                  );
-                })
-              : names.flatMap((nm, seat) =>
-                  seatSpotsFor(entry, seat).flatMap((spot): MapShot[] =>
-                    spot ? [{ spot, label: nm.slice(0, 1).toUpperCase(), color: SEAT_COLORS[seat % SEAT_COLORS.length] }] : [],
-                  ),
-                )
-          }
-        />
-        {draft.scramble && <span className={styles.wolfBadge}>Captain&apos;s choice: one score per team</span>}
+        {/* Always shown: the score (which reveals a birdie), the greenie on par 3s, and the sandy. */}
         {rowSeats.map((seat) => {
           const name = rowName(seat);
           const s = entry.strokes[seat];
-          const label = s ? scoreLabel(hole.par, s) : null;
+          const word = scoreWord(hole.par, s);
+          const team = teams[seat];
+          const members = names.map((_, j) => j).filter((j) => teams[j] === team);
+          const credits = [
+            ...(hasGreenie(hole.par)
+              ? [{ label: GREENIE, on: (j: number) => entry.closest === j, tap: (j: number) => updateHole(i, { closest: entry.closest === j ? null : j }) }]
+              : []),
+            ...CREDITS.map((c) => ({ label: c.label, on: (j: number) => Boolean(entry[c.key]?.[j]), tap: (j: number) => toggleCredit(c.key, j) })),
+          ];
           return (
-            <div className={styles.strokeRow} key={seat}>
-              <div>
-                <strong>{name}</strong>
-                <small>
-                  {!draft.scramble && <TeamTag team={teams[seat]} />}
-                  {label && <span className={styles.birdie}>{label}</span>}
-                </small>
-                {!draft.scramble && (
-                  <span className={styles.creditChips}>
-                    {CREDITS.map((c) => (
-                      <button
-                        type="button"
-                        key={c.key}
-                        className={`${styles.chip} ${styles.chipSmall} ${entry[c.key]?.[seat] ? styles.chipOn : ""}`}
-                        aria-pressed={Boolean(entry[c.key]?.[seat])}
-                        aria-label={`${c.label} for ${name}`}
-                        onClick={() => toggleCredit(c.key, seat)}
-                      >
-                        {c.label}
+            <div className={styles.scoreBox} key={seat}>
+              <div className={styles.scoreTop}>
+                <div>
+                  <strong>{name}</strong>
+                  <small>
+                    {!draft.scramble && <TeamTag team={team} />} <span className={scoreLabel(hole.par, s) ? styles.scoreGood : undefined}>{word}</span>
+                  </small>
+                </div>
+                <div className={styles.stepper}>
+                  <button type="button" aria-label={`One less stroke for ${name}`} onClick={() => setStroke(seat, -1)}>
+                    −
+                  </button>
+                  <output aria-label={`${name} strokes`}>{s ?? "–"}</output>
+                  <button type="button" aria-label={`One more stroke for ${name}`} onClick={() => setStroke(seat, 1)}>
+                    +
+                  </button>
+                </div>
+              </div>
+              {draft.scramble ? (
+                credits.map((c) => (
+                  <div className={styles.creditRow} key={c.label} role="group" aria-label={`${c.label}, ${TEAM_NAMES[team]}`}>
+                    <span>{c.label}</span>
+                    {members.map((j) => (
+                      <button type="button" key={j} aria-pressed={c.on(j)} className={`${styles.chip} ${c.on(j) ? styles.chipOn : ""}`} onClick={() => c.tap(j)}>
+                        {names[j]}
                       </button>
                     ))}
-                  </span>
-                )}
-                {!draft.scramble && gps.on && (
-                  <PlayerShots
-                    spots={seatSpotsFor(entry, seat)}
-                    green={hole.green}
-                    par={hole.par}
-                    busy={marking !== null}
-                    working={marking === `seat${seat}`}
-                    onMark={() => void markPlayerShot(i, seat)}
-                  />
-                )}
-              </div>
-              <div className={styles.stepper}>
-                <button type="button" aria-label={`One less stroke for ${name}`} onClick={() => setStroke(seat, -1)}>
-                  −
-                </button>
-                <output aria-label={`${name} strokes`}>{s ?? "–"}</output>
-                <button type="button" aria-label={`One more stroke for ${name}`} onClick={() => setStroke(seat, 1)}>
-                  +
-                </button>
-              </div>
+                  </div>
+                ))
+              ) : (
+                <div className={styles.creditRow}>
+                  {credits.map((c) => (
+                    <button
+                      type="button"
+                      key={c.label}
+                      aria-pressed={c.on(seat)}
+                      aria-label={`${c.label} for ${name}`}
+                      className={`${styles.chip} ${c.on(seat) ? styles.chipOn : ""}`}
+                      onClick={() => c.tap(seat)}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {draft.scramble ? (
+                teamShots(team, members)
+              ) : gps.on ? (
+                <PlayerShots
+                  spots={seatSpotsFor(entry, seat)}
+                  green={hole.green}
+                  par={hole.par}
+                  busy={marking !== null}
+                  working={marking === `seat${seat}`}
+                  onMark={() => void markPlayerShot(i, seat)}
+                />
+              ) : null}
             </div>
           );
         })}
-
-        {draft.scramble &&
-          myTeams.map((team) => (
-            <fieldset key={team} className={styles.shotBox}>
-              <legend>
-                <TeamTag team={team} /> Who gets it?
-              </legend>
-              {CREDITS.map((c) => (
-                <div className={styles.shotRow} key={c.key} role="group" aria-label={`${c.label}, ${TEAM_NAMES[team]}`}>
-                  <span>{c.label}</span>
-                  <div className={styles.chips} style={{ margin: 0 }}>
-                    {names.map((nm, seat) =>
-                      teams[seat] === team ? (
-                        <button
-                          type="button"
-                          key={seat}
-                          aria-pressed={Boolean(entry[c.key]?.[seat])}
-                          className={`${styles.chip} ${styles.chipSmall} ${entry[c.key]?.[seat] ? styles.chipOn : ""}`}
-                          onClick={() => toggleCredit(c.key, seat)}
-                        >
-                          {nm}
-                        </button>
-                      ) : null,
-                    )}
-                  </div>
-                </div>
-              ))}
-            </fieldset>
-          ))}
-        <p className={styles.holeMeta} style={{ marginTop: 10 }}>
-          {CREDIT_HELP}
-        </p>
 
         {theirs && (
           <div className={styles.shotBox}>
             <p style={{ margin: 0 }}>
               <TeamTag team={theirs} /> <small className={styles.muted}>{entry.other?.done ? "Done with this hole" : "Entered on their phone"}</small>
             </p>
-            <p style={{ margin: "6px 0 0" }}>
-              {theirSeats.map((seat) => `${rowName(seat)} ${entry.strokes[seat] ?? "–"}`).join(" · ")}
-              {hasGreenie(hole.par) && typeof entry.other?.closest === "number" ? ` · ${GREENIE}: ${names[entry.other.closest]}` : ""}
-            </p>
+            <p style={{ margin: "6px 0 0" }}>{theirSeats.map((seat) => `${rowName(seat)} ${entry.strokes[seat] ?? "–"}`).join(" · ")}</p>
+            {theirCredits.map((c) => (
+              <p key={c.label} style={{ margin: "2px 0 0" }}>
+                <strong>{c.label}:</strong> {c.who.join(", ")}
+              </p>
+            ))}
             {entry.other?.comment && <p className={styles.comment}>“{entry.other.comment}”</p>}
-          </div>
-        )}
-
-        {draft.scramble &&
-          myTeams.map((team) => {
-            const list = shotsFor(entry, team);
-            const spots = spotsFor(entry, team);
-            const dist = shotYards(spots, hole.green);
-            const members = names.map((_, seat) => seat).filter((seat) => teams[seat] === team);
-            if (!gps.on && (!list.length || members.length < 2)) return null;
-            const open = spots.findIndex((x) => !x);
-            const nextShot = (open >= 0 ? open : list.length) + 1;
-            const setShot = (k: number, seat: number) =>
-              updateHole(i, {
-                shots: { ...entry.shots, [team]: list.map((v, j) => (j === k ? (v === seat ? null : seat) : v)) },
-              });
-            return (
-              <fieldset key={team} className={styles.shotBox}>
-                <legend>
-                  <TeamTag team={team} /> {members.length > 1 ? "Whose shot did you use?" : "Shots"}
-                </legend>
-                {gps.on && (
-                  <p style={{ margin: "4px 0 8px" }}>
-                    <button
-                      type="button"
-                      className={styles.markButton}
-                      disabled={marking !== null}
-                      onClick={() => void markShot(i, team)}
-                    >
-                      {marking === team ? "Getting GPS…" : `📍 Shot ${nextShot} from here`}
-                    </button>
-                  </p>
-                )}
-                {list.map((picked, k) => (
-                  <div className={styles.shotRow} key={k}>
-                    <span>
-                      {shotLabel(k, list.length, hole.par)}
-                      {dist[k] !== null ? (
-                        <small className={styles.spotOn} style={{ display: "block" }}>
-                          {dist[k]} yds
-                        </small>
-                      ) : spots[k] ? (
-                        <small className={styles.spotOn} style={{ display: "block" }}>
-                          📍
-                        </small>
-                      ) : null}
-                    </span>
-                    <div className={styles.chips} style={{ margin: 0 }}>
-                      {members.map((seat) => (
-                        <button
-                          type="button"
-                          key={seat}
-                          aria-pressed={picked === seat}
-                          className={`${styles.chip} ${styles.chipSmall} ${picked === seat ? styles.chipOn : ""}`}
-                          onClick={() => setShot(k, seat)}
-                        >
-                          {names[seat]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </fieldset>
-            );
-          })}
-
-        {hasGreenie(hole.par) && (
-          <div role="group" aria-label={GREENIE}>
-            <p className={styles.holeMeta} style={{ marginTop: 14, marginBottom: 6 }}>
-              <strong>{GREENIE}</strong> (regulation): who is closest to the hole?
-            </p>
-            <div className={styles.chips}>
-              {names.map((nm, seat) =>
-                myTeams.includes(teams[seat]) ? (
-                  <button
-                    type="button"
-                    key={seat}
-                    aria-pressed={entry.closest === seat}
-                    className={`${styles.chip} ${entry.closest === seat ? styles.chipOn : ""}`}
-                    onClick={() => updateHole(i, { closest: entry.closest === seat ? null : seat })}
-                  >
-                    {nm}
-                  </button>
-                ) : null,
-              )}
-            </div>
           </div>
         )}
 
@@ -1002,30 +961,10 @@ export default function PointsScorecard({
           </p>
         )}
 
-        <label className={styles.field}>
-          <span>Comment on this hole</span>
-          <textarea
-            className={styles.textarea}
-            maxLength={500}
-            placeholder="Chip-in, lost ball, trash talk…"
-            value={entry.comment}
-            onChange={(e) => updateHole(i, { comment: e.target.value })}
-          />
-        </label>
-
-        {creditLines.length > 0 && (
-          <p style={{ margin: "0 0 6px" }} aria-live="polite">
-            {creditLines.map((c) => (
-              <span key={c.label} style={{ display: "block" }}>
-                <strong>{c.label}:</strong> {c.who.join(", ")}
-              </span>
-            ))}
-          </p>
-        )}
-        <p className={styles.holeMeta}>
+        <p className={styles.holeMeta} style={{ marginTop: 12 }} aria-live="polite">
           {outcome
             ? `${outcome.bestBall ? `${TEAM_NAMES[outcome.bestBall]} wins best ball.` : "Best ball tied."} Dots this hole: Black Belt ${outcome.teamPoints.black}, White Belt ${outcome.teamPoints.white}.`
-            : "Dots for this hole show here once every score is in."}
+            : `Tap + to start at par.${draft.scramble ? "" : " Anyone who picked up can stay blank."}`}
         </p>
 
         <div className={styles.holeNav}>
@@ -1047,6 +986,40 @@ export default function PointsScorecard({
             </button>
           )}
         </div>
+
+        <div className={styles.extras} role="group" aria-label="Extras">
+          <button type="button" aria-expanded={commentOpen} className={`${styles.chip} ${styles.chipSmall}`} onClick={() => setCommentHole(commentOpen ? null : i)}>
+            💬 {entry.comment ? "Comment added" : "Comment"}
+          </button>
+          {draft.scramble && (
+            <button type="button" aria-pressed={tracking} className={`${styles.chip} ${styles.chipSmall} ${tracking ? styles.chipOn : ""}`} onClick={() => update({ trackShots: !tracking })}>
+              👤 Track shots
+            </button>
+          )}
+          <button
+            type="button"
+            aria-pressed={gps.on}
+            className={`${styles.chip} ${styles.chipSmall} ${gps.on ? styles.chipOn : ""}`}
+            onClick={() => {
+              gps.setError(null);
+              gps.setOn(!gps.on);
+            }}
+          >
+            📍 GPS
+          </button>
+        </div>
+        {commentOpen && (
+          <label className={styles.field} style={{ marginTop: 10 }}>
+            <span>Comment on this hole</span>
+            <textarea
+              className={styles.textarea}
+              maxLength={500}
+              placeholder="Chip-in, lost ball, trash talk…"
+              value={entry.comment}
+              onChange={(e) => updateHole(i, { comment: e.target.value })}
+            />
+          </label>
+        )}
 
         <div className={styles.dots} aria-label="Jump to hole">
           {course.holes.map((h, idx) => (

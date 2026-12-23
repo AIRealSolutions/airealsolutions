@@ -70,7 +70,7 @@ export function useBroadcast(opts: {
   const [qr, setQr] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [listenHere, setListenHere] = useState(false);
-  const [open, setOpen] = useState(true);
+  const [openChoice, setOpen] = useState<boolean | null>(null); // closed until needed; open while live
   const [style, setStyle] = useState<Commentary>("booth");
   const pending = useRef<Record<number, string>>({}); // hole calls queued or on their way
   const chain = useRef<Promise<unknown>>(Promise.resolve());
@@ -263,13 +263,14 @@ export function useBroadcast(opts: {
 
   const statusColor = status?.tone === "warn" ? "#991b1b" : status?.tone === "busy" ? "var(--muted)" : "var(--green)";
 
+  const open = openChoice ?? Boolean(host);
   const panel = (
     // The key keeps the player running when the scorecard moves between playing and review.
     <section key="broadcast" className={styles.card}>
       <div className={styles.holeHead}>
-        <h2>📣 Broadcast {host && !host.ended ? <span style={{ color: "#dc2626", fontSize: "0.9rem" }}>● LIVE</span> : null}</h2>
-        <button type="button" className={styles.textButton} onClick={() => setOpen(!open)}>
-          {open ? "Hide" : "Show"}
+        <h2 className={styles.foldTitle}>📣 Broadcast {host && !host.ended ? <span style={{ color: "#dc2626", fontSize: "0.9rem" }}>● LIVE</span> : null}</h2>
+        <button type="button" className={styles.textButton} aria-expanded={open} aria-label={open ? "Hide broadcast" : "Open broadcast"} onClick={() => setOpen(!open)}>
+          {open ? "Hide" : "Open"}
         </button>
       </div>
       {open && !host && (
