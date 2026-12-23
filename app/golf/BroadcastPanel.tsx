@@ -191,6 +191,7 @@ export function useBroadcast(opts: {
         facts: opts.startFacts(),
         headline: "We're live!",
         fallback: [{ voice: "pbp", text: `Welcome to Golf Buddy Live from ${opts.courseName}. ${opts.players.join(", ")} are on the tee.` }],
+        standings: opts.finalStandings(), // tells the share card who is on which team
       });
     } catch (e) {
       setStatus({ tone: "warn", text: (e as Error).message });
@@ -233,7 +234,7 @@ export function useBroadcast(opts: {
     if (!host) return;
     const url = `${SITE_URL}${liveHref(host.code)}`;
     try {
-      if (navigator.share) await navigator.share({ title: "Golf Buddy Live", text: "Tune in to our round:", url });
+      if (navigator.share) await navigator.share({ title: "Golf Buddy Live", text: "Tune in to our round. The announcers call every hole:", url });
       else {
         await navigator.clipboard.writeText(url);
         setStatus({ tone: "ok", text: "Link copied." });
