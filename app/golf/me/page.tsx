@@ -1,6 +1,7 @@
-import { getRoster, playerHref } from "../lib/api";
-import { getMe, getMeMessage, nextPage } from "../lib/me";
+import { getRoster, golfRpc, playerHref } from "../lib/api";
+import { getMe, getMeMessage, getPlayerToken, nextPage } from "../lib/me";
 import { getPin } from "../lib/pin";
+import PhotoPicker from "./PhotoPicker";
 import styles from "../golf.module.css";
 
 export const metadata = {
@@ -71,6 +72,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
     );
   }
 
+  const photo = await golfRpc<string | null>("golf_photo_mine", { p_token: await getPlayerToken() }).catch(() => null);
+
   return (
     <div className={styles.wrap}>
       <div className={styles.scorecard}>
@@ -78,6 +81,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           <p className="eyebrow">My profile</p>
           <h2>{me.name}</h2>
           {notice}
+          <PhotoPicker initial={photo?.replace(/\s/g, "") ?? null} name={me.name} />
           {!me.hasPin && <p className={styles.waiting}>Choose your own PIN (4 to 8 digits) so you can sign in next time.</p>}
           <form method="post" action="/golf/me/save">
             <label className={styles.field}>
