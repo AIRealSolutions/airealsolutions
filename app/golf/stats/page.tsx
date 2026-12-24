@@ -1,4 +1,5 @@
 import { getPlayerStats, playerHref } from "../lib/api";
+import Avatar, { getPhotos } from "../Avatar";
 import { getPin } from "../lib/pin";
 import { buildSkills, keyOf, shareIndex, TIER_LABEL, type PlayerStat } from "../lib/skill";
 import styles from "../golf.module.css";
@@ -23,7 +24,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const year = Number.isInteger(requested) && requested >= 2020 && requested <= thisYear ? requested : thisYear;
   const pin = await getPin();
   // Season numbers for the table; skill always uses every season.
-  const [season, allTime] = await Promise.all([getPlayerStats(pin, year), getPlayerStats(pin)]);
+  const [season, allTime, photos] = await Promise.all([getPlayerStats(pin, year), getPlayerStats(pin), getPhotos(pin)]);
   const skills = buildSkills(allTime);
   const rows = [...season].sort(
     (a, b) => b.shotsUsed - a.shotsUsed || b.bestBalls - a.bestBalls || a.name.localeCompare(b.name),
@@ -113,9 +114,12 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                   return (
                     <tr key={r.name} className={i === 0 && r.shotsUsed > 0 ? styles.winnerRow : undefined}>
                       <td>
-                        <a className={styles.playerLink} href={playerHref(r.name)}>
-                          {r.name}
-                        </a>
+                        <span className={styles.withAvatar}>
+                          <Avatar name={r.name} photos={photos} />
+                          <a className={styles.playerLink} href={playerHref(r.name)}>
+                            {r.name}
+                          </a>
+                        </span>
                       </td>
                       <td title={skill?.basis} style={{ whiteSpace: "nowrap" }}>
                         {skill && !skill.provisional ? (

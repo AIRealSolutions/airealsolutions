@@ -1,4 +1,5 @@
 import { formatDate, getPlayers, getPlayerStats, playerHref } from "../lib/api";
+import Avatar, { getPhotos } from "../Avatar";
 import { getPin } from "../lib/pin";
 import { buildSkills, keyOf } from "../lib/skill";
 import styles from "../golf.module.css";
@@ -12,7 +13,7 @@ const TEE_LABEL = { white: "White", blue: "Blue", black: "Black" } as const;
 
 export default async function PlayersPage() {
   const pin = await getPin();
-  const [players, stats] = await Promise.all([getPlayers(pin), getPlayerStats(pin)]);
+  const [players, stats, photos] = await Promise.all([getPlayers(pin), getPlayerStats(pin), getPhotos(pin)]);
   const skills = buildSkills(stats);
   const sorted = [...players].sort((a, b) => b.rounds - a.rounds || a.name.localeCompare(b.name));
 
@@ -49,14 +50,19 @@ export default async function PlayersPage() {
                   return (
                     <tr key={p.name}>
                       <td>
-                        <a className={styles.playerLink} href={playerHref(p.name)}>
-                          {p.name}
-                        </a>
-                        {(p.nickname || p.tees) && (
-                          <small className={styles.muted} style={{ display: "block" }}>
-                            {[p.nickname && `“${p.nickname}”`, p.tees && `${TEE_LABEL[p.tees]} tees`].filter(Boolean).join(" · ")}
-                          </small>
-                        )}
+                        <div className={styles.withAvatar}>
+                          <Avatar name={p.name} photos={photos} size={52} />
+                          <div>
+                            <a className={styles.playerLink} href={playerHref(p.name)}>
+                              {p.name}
+                            </a>
+                            {(p.nickname || p.tees) && (
+                              <small className={styles.muted} style={{ display: "block" }}>
+                                {[p.nickname && `“${p.nickname}”`, p.tees && `${TEE_LABEL[p.tees]} tees`].filter(Boolean).join(" · ")}
+                              </small>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td style={{ whiteSpace: "nowrap" }} title={skill?.basis}>
                         {skill && !skill.provisional ? (
