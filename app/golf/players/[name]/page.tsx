@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { formatDate, getPlayer, getPlayerStats, playerHref } from "../../lib/api";
+import Avatar, { getPhotos } from "../../Avatar";
 import { getMe } from "../../lib/me";
 import { getPin } from "../../lib/pin";
 import { TEAM_NAMES } from "../../lib/points";
@@ -22,9 +23,9 @@ async function load(raw: string) {
   const name = decode(raw);
   if (!name) return null;
   const pin = await getPin();
-  const [profile, stats, me] = await Promise.all([getPlayer(name, pin), getPlayerStats(pin), getMe()]);
+  const [profile, stats, me, photos] = await Promise.all([getPlayer(name, pin), getPlayerStats(pin), getMe(), getPhotos(pin)]);
   if (!profile) return null;
-  return { profile, skill: buildSkills(stats).get(keyOf(profile.name)) ?? null, isMe: me ? keyOf(me.name) === keyOf(profile.name) : false, signedIn: Boolean(me) };
+  return { profile, photos, skill: buildSkills(stats).get(keyOf(profile.name)) ?? null, isMe: me ? keyOf(me.name) === keyOf(profile.name) : false, signedIn: Boolean(me) };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }): Promise<Metadata> {
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ name: str
 export default async function PlayerPage({ params }: { params: Promise<{ name: string }> }) {
   const data = await load((await params).name);
   if (!data) notFound();
-  const { profile: p, skill, isMe, signedIn } = data;
+  const { profile: p, photos, skill, isMe, signedIn } = data;
   const s = p.stats;
   const dots = p.formats.points;
   const wolf = p.formats.wolf;
@@ -65,9 +66,12 @@ export default async function PlayerPage({ params }: { params: Promise<{ name: s
           {p.tees ? ` · ${TEE_LABEL[p.tees]} tees` : ""}
           {p.memberSince ? ` · In the group since ${formatDate(p.memberSince)}` : ""}
         </p>
-        <h1>
-          {p.name} {p.nickname && <span>“{p.nickname}”</span>}
-        </h1>
+        <div className={styles.profileHead}>
+          <Avatar name={p.name} photos={photos} size={148} />
+          <h1>
+            {p.name} {p.nickname && <span>“{p.nickname}”</span>}
+          </h1>
+        </div>
         {skill && (
           <p className={styles.lead}>
             Skill {skill.provisional ? "is still being worked out" : `level ${TIER_LABEL[skill.tier]}`}: {skill.basis}.

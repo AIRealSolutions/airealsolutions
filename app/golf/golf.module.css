@@ -887,3 +887,33 @@ a.bannerCard:hover {
   font-size: 2rem;
   font-weight: 800;
 }
+
+/* Player photos next to names */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 800;
+}
+.withAvatar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.profileHead {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+@media (max-width: 620px) {
+  .profileHead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+}

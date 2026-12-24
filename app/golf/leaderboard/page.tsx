@@ -1,4 +1,5 @@
 import { golfRead, playerHref, type LeaderRow, type TeamRecord } from "../lib/api";
+import Avatar, { getPhotos } from "../Avatar";
 import { getPin } from "../lib/pin";
 import styles from "../golf.module.css";
 
@@ -20,9 +21,10 @@ export default async function LeaderboardPage({
   const year = Number.isInteger(requested) && requested >= 2020 && requested <= thisYear ? requested : thisYear;
   const game: Game = params.game === "wolf" ? "wolf" : "points";
   const pin = await getPin();
-  const [rows, teams] = await Promise.all([
+  const [rows, teams, photos] = await Promise.all([
     golfRead<LeaderRow[]>("golf_leaderboard", { p_year: year, p_format: game, p_pin: pin }, []),
     game === "points" ? golfRead<TeamRecord | null>("golf_team_record", { p_year: year, p_pin: pin }, null) : Promise.resolve(null),
+    getPhotos(pin),
   ]);
   const href = (g: Game, y = year) => `/golf/leaderboard?game=${g}&year=${y}`;
 
@@ -107,9 +109,12 @@ export default async function LeaderboardPage({
                   <tr key={r.name} className={i === 0 ? styles.winnerRow : undefined}>
                     <td>{i + 1}</td>
                     <td>
-                      <a className={styles.playerLink} href={playerHref(r.name)}>
-                        {r.name}
-                      </a>
+                      <span className={styles.withAvatar}>
+                        <Avatar name={r.name} photos={photos} />
+                        <a className={styles.playerLink} href={playerHref(r.name)}>
+                          {r.name}
+                        </a>
+                      </span>
                     </td>
                     {game === "points" ? (
                       <>
