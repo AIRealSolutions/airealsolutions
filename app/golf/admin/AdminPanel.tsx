@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatDate, golfRpc, normalizeSettings, playerHref, type GolfSettings, type Tees } from "../lib/api";
 import CourseMaps from "./CourseMaps";
 import ScanCard from "./ScanCard";
+import PhotoPicker from "../me/PhotoPicker";
 import styles from "../golf.module.css";
 
 type Player = {
@@ -70,6 +71,38 @@ const WOLF_FIELDS: [keyof GolfSettings["games"]["wolf"]["rules"], string][] = [
 function csvCell(v: unknown) {
   const s = v === null || v === undefined ? "" : String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** A player's photo for the live share card. Saves right away, apart from the rest of the form. */
+function PlayerPhoto({ pin, id, name }: { pin: string; id: number; name: string }) {
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
+  const [error, setError] = useState("");
+  const send = async (action: "get" | "save" | "remove", jpeg: string | null = null) => {
+    const r = await golfRpc<{ error?: string; photo?: string | null }>("golf_admin_photo", { p_pin: pin, p_action: action, p_id: id, p_jpeg: jpeg });
+    if (r?.error) throw new Error(r.error);
+    return r;
+  };
+  useEffect(() => {
+    let stop = false;
+    send("get")
+      .then((r) => !stop && setPhoto(r.photo?.replace(/\s/g, "") ?? null))
+      .catch(() => !stop && setError("Photos are not available right now."));
+    return () => {
+      stop = true;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (error) return <p className={styles.muted}>{error}</p>;
+  if (photo === undefined) return <p className={styles.muted}>Loading photo…</p>;
+  return (
+    <PhotoPicker
+      initial={photo}
+      name={name}
+      hint="Shown on the picture people see when a live round they're playing in is shared. Anyone with that link can see it, so check the player is happy with it."
+      store={async (next) => {
+        await send(next ? "save" : "remove", next);
+      }}
+    />
+  );
 }
 
 export default function AdminPanel() {
@@ -362,6 +395,7 @@ export default function AdminPanel() {
           {form && (
             <section className={styles.card}>
               <h2>{form.id ? `Edit ${form.name}` : "Add a player"}</h2>
+              {form.id && <PlayerPhoto key={form.id} pin={pin} id={form.id} name={form.name || "Player"} />}
               <div className={styles.grid2} style={{ gap: 12 }}>
                 <label className={styles.field}>
                   <span>Name (as used on the scorecard)</span>

@@ -27,16 +27,31 @@ async function squareJpeg(file: File): Promise<string> {
   }
 }
 
-export default function PhotoPicker({ initial, name }: { initial: string | null; name: string }) {
+const saveMine = async (photo: string | null) => {
+  const res = await fetch("/golf/me/photo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ photo }) });
+  const r = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(r.error || "Could not save the photo. Try again.");
+};
+
+/** Saves the signed-in player's own photo, unless `store` says otherwise (the control panel). */
+export default function PhotoPicker({
+  initial,
+  name,
+  store = saveMine,
+  hint = "Shown on the picture people see when a live round you're playing in is shared. Anyone with that link can see it.",
+}: {
+  initial: string | null;
+  name: string;
+  store?: (photo: string | null) => Promise<void>;
+  hint?: string;
+}) {
   const [photo, setPhoto] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
 
   const save = async (next: string | null) => {
-    const res = await fetch("/golf/me/photo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ photo: next }) });
-    const r = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new Error(r.error || "Could not save the photo. Try again.");
+    await store(next);
     setPhoto(next);
     setNote({ text: next ? "Photo saved." : "Photo removed." });
   };
@@ -90,7 +105,7 @@ export default function PhotoPicker({ initial, name }: { initial: string | null;
           </button>
         )}
         <small className={styles.muted} style={{ display: "block", marginTop: 6 }}>
-          Shown on the picture people see when a live round you&apos;re playing in is shared. Anyone with that link can see it.
+          {hint}
         </small>
         {note && (
           <p className={note.error ? styles.error : styles.notice} role="status" style={{ margin: "8px 0 0" }}>
