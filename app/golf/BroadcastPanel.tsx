@@ -168,6 +168,15 @@ export function useBroadcast(opts: {
     [send],
   );
 
+  // The share card shows the two sides only once the opening call has posted, and message apps keep the
+  // first picture they load, so sharing waits for it (never more than 25 seconds).
+  const [cardWait, setCardWait] = useState(false);
+  useEffect(() => {
+    if (!cardWait) return;
+    const timer = setTimeout(() => setCardWait(false), 25000);
+    return () => clearTimeout(timer);
+  }, [cardWait]);
+
   const goLive = async () => {
     unlockSound(); // must happen inside the tap
     setStarting(true);
@@ -187,12 +196,14 @@ export function useBroadcast(opts: {
       update({ code, hostKey, roundKey: opts.roundKey, sent: {}, ai: true, style, sound: true });
       setListenHere(true);
       pending.current = {};
-      send("start", {
+      setCardWait(true);
+      const opening = {
         facts: opts.startFacts(),
         headline: "We're live!",
-        fallback: [{ voice: "pbp", text: `Welcome to Golf Buddy Live from ${opts.courseName}. ${opts.players.join(", ")} are on the tee.` }],
+        fallback: [{ voice: "pbp" as const, text: `Welcome to Golf Buddy Live from ${opts.courseName}. ${opts.players.join(", ")} are on the tee.` }],
         standings: opts.finalStandings(), // tells the share card who is on which team
-      });
+      };
+      send("start", opening, undefined, () => setCardWait(false));
     } catch (e) {
       setStatus({ tone: "warn", text: (e as Error).message });
     } finally {
@@ -300,8 +311,8 @@ export function useBroadcast(opts: {
             <div>
               <p className={styles.holeMeta} style={{ margin: 0 }}>Scan, or go to {SITE_URL.replace(/^https?:\/\//, "")}/golf/live and enter:</p>
               <p style={{ fontSize: "2rem", fontWeight: 800, letterSpacing: "0.15em", margin: "4px 0" }}>{host.code}</p>
-              <button type="button" className={styles.textButton} onClick={share}>
-                Share the link
+              <button type="button" className={styles.textButton} onClick={share} disabled={cardWait}>
+                {cardWait ? "Getting the share card ready…" : "Share the link"}
               </button>
             </div>
           </div>

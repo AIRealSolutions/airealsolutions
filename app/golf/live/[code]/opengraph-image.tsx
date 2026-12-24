@@ -47,7 +47,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
   const most = Math.max(1, ...sides.map((s) => s.players.length));
   const two = sides.length === 2;
   // Circles shrink as the group grows, so the biggest side always fits.
-  const face = Math.min(most === 1 || !two ? 190 : 170, Math.floor(((two ? 520 : 1096) - 8 * (most - 1)) / most) - 24);
+  const face = Math.min(two && most <= 2 ? 206 : 190, Math.floor(((two ? 520 : 1096) - 8 * (most - 1)) / most) - 24);
   const label = face > 150 ? { size: 34, max: 13 } : face > 90 ? { size: 26, max: 9 } : { size: 19, max: 8 };
   // First names, with a last initial when two players share one.
   const everyone = sides.flatMap((s) => s.players);
@@ -71,7 +71,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
     </div>
   );
   const panel = (side: { name: string; players: string[] }, dark: boolean, photos: Map<string, string>) => (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1, height: 316, borderRadius: 28, background: dark ? "#0f172a" : "#fff", color: dark ? "#fff" : "#0f172a" }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1, height: 352, borderRadius: 28, background: dark ? "#0f172a" : "#fff", color: dark ? "#fff" : "#0f172a" }}>
       <div style={{ display: "flex", fontSize: 32, fontWeight: 700, letterSpacing: 3, marginBottom: 14 }}>{side.name.toUpperCase()}</div>
       <div style={{ display: "flex", justifyContent: "center", gap: 8 }}>{side.players.map((p) => player(p, dark, photos))}</div>
     </div>
@@ -98,7 +98,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
             <div style={{ display: "flex", alignItems: "center", position: "relative", gap: 24 }}>
               {panel(sides[0], true, faces)}
               {panel(sides[1], false, faces)}
-              <div style={{ position: "absolute", left: 506, top: most > 2 ? 10 : 116, display: "flex", alignItems: "center", justifyContent: "center", width: 84, height: 84, borderRadius: 84, background: "#facc15", color: "#0f172a", fontSize: 40, fontWeight: 700 }}>VS</div>
+              <div style={{ position: "absolute", left: 506, top: most > 2 ? 10 : 134, display: "flex", alignItems: "center", justifyContent: "center", width: 84, height: 84, borderRadius: 84, background: "#facc15", color: "#0f172a", fontSize: 40, fontWeight: 700 }}>VS</div>
             </div>
           ) : sides.length ? (
             <div style={{ display: "flex", justifyContent: "center", gap: 12 }}>{sides[0].players.slice(0, 8).map((p) => player(p, true, faces))}</div>
