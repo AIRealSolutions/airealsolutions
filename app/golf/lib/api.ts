@@ -105,6 +105,12 @@ export type PointsRulesSetting = {
   nassauTotal: number;
 };
 export type WolfRulesSetting = { teamWin: number; opponentsWin: number; loneWin: number; loneLoss: number };
+export type Group = {
+  slug: string;
+  name: string;
+  kind?: "group" | "club" | "tournament";
+  details?: { about?: string; course?: string; place?: string; website?: string; date?: string; time?: string; notes?: string };
+};
 export type GolfSettings = {
   betPerPoint: number;
   defaultGame: "points" | "wolf";
@@ -113,7 +119,7 @@ export type GolfSettings = {
     points: { enabled: boolean; rules: PointsRulesSetting };
     wolf: { enabled: boolean; rules: WolfRulesSetting };
   };
-  group?: { slug: string; name: string }; // missing = no group is open on this device
+  group?: Group; // missing = no group is open on this device
 };
 export const DEFAULT_SETTINGS: GolfSettings = {
   betPerPoint: 0,

@@ -1286,3 +1286,31 @@ a.bannerCard:hover {
   font-size: 1.9rem;
   margin: 0 0 10px;
 }
+
+/* Where, when and house rules, from the group's setup page */
+.facts {
+  margin: 20px 0;
+  max-width: 640px;
+}
+.facts dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 34px;
+  margin: 0 0 16px;
+}
+.facts dt {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.facts dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.facts p {
+  margin: 0 0 12px;
+}
+.notes {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { golfRpc, type GolfSettings } from "../../lib/api";
 import { currentGroup, isSlug } from "../../lib/group";
+import GroupFacts from "../../GroupFacts";
 import PickGroup from "../../PickGroup";
 import styles from "../../golf.module.css";
 
@@ -16,7 +17,7 @@ async function getGroup(params: Props["params"]) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const group = await getGroup(params);
   const title = group ? `Join ${group.name}` : "Open your group";
-  const description = "Scorecards, a live scoreboard and every past round, on your phone.";
+  const description = group?.details?.about ?? "Scorecards, a live scoreboard and every past round, on your phone.";
   return { title, description, robots: { index: false }, openGraph: { title, description, siteName: "Golf Buddy" } };
 }
 
@@ -31,7 +32,8 @@ export default async function InvitePage({ params }: Props) {
         <section className={styles.card}>
           <p className="eyebrow">You&apos;re invited</p>
           <h2>{group.name}</h2>
-          <p className={styles.muted}>Follow every round, check the leaderboard and keep the card. Free for players.</p>
+          <p className={styles.muted}>{group.details?.about ?? "Follow every round, check the leaderboard and keep the card. Free for players."}</p>
+          <GroupFacts group={group} />
           {other?.group && <p className={styles.waiting}>This phone is in {other.group.name} now. Opening {group.name} signs you out there.</p>}
           <form method="post" action="/golf/open">
             <input type="hidden" name="group" value={group.slug} />

@@ -1,6 +1,7 @@
 import { formatDate, getSettings, golfRead, type RecentRound } from "../lib/api";
 import { signedIn } from "../lib/me";
 import { getPin } from "../lib/pin";
+import GroupFacts from "../GroupFacts";
 import InviteLink from "../InviteLink";
 import styles from "../golf.module.css";
 
@@ -23,14 +24,19 @@ export default async function GolfHome() {
   return (
     <div className={styles.wrap}>
       <section className={styles.hero}>
-        <p className="eyebrow">{settings.group?.name ?? "Golf Buddy"}</p>
-        <h1>
-          Keep score on your phone. <span>Settle it on the leaderboard.</span>
-        </h1>
+        <h1>{settings.group?.name ?? "Golf Buddy"}</h1>
         <p className={styles.lead}>
-          Any player in the group can sign in and keep the card. Enter scores hole by hole, leave a comment on the shot everyone
-          will be talking about, then share the round with the group.
+          {settings.group?.details?.about ??
+            "Keep score on your phone and settle it on the leaderboard. Any player can sign in, keep the card and share the round."}
         </p>
+        {settings.group && <GroupFacts group={settings.group} />}
+        {member && (
+          <p style={{ margin: "18px 0 0" }}>
+            <a className={styles.playerLink} href="/golf/setup">
+              Change the name or details
+            </a>
+          </p>
+        )}
       </section>
 
       <div className={styles.gameCards} id="games">
@@ -115,7 +121,7 @@ export default async function GolfHome() {
 
       {member && settings.group && (
         <section className={styles.card} id="invite">
-          <h2>Invite your group</h2>
+          <h2>Invite your {settings.group.kind === "tournament" ? "players" : settings.group.kind === "club" ? "club" : "group"}</h2>
           <p className={styles.muted}>
             Text this link to your players. It opens {settings.group.name} on their phone, so they can follow every round. To let someone sign in, add them under
             Players in the control panel and text them a sign-in code.
