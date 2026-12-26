@@ -6,6 +6,7 @@ import { getPin } from "../../lib/pin";
 import { CREDITS, GREENIE, hasGreenie, TEAM_NAMES, nassauOf, scoreLabel, type Team } from "../../lib/points";
 import { money, settleDots, settleWolf } from "../../lib/settle";
 import { roundShotStats } from "../../lib/skill";
+import Scoreboard from "../../Scoreboard";
 import ShareButton from "./ShareButton";
 import ShotMap, { type ShotMapHole, type ShotTrack } from "./ShotMap";
 import { SEAT_COLORS } from "../../GpsPanel";
@@ -165,6 +166,11 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
           ))}
         </div>
       )}
+
+      <Scoreboard
+        holes={round.holes}
+        rows={(isPoints ? holeColumns : ranked).map((p) => ({ key: p.seat, name: p.name, strokes: round.holes.map((h) => h.strokes[p.seat]) }))}
+      />
 
       {dots && (
         <section className={styles.card}>
