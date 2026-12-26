@@ -61,6 +61,8 @@ export function useBroadcast(opts: {
   startFacts: () => string;
   holeCall: (index: number) => HoleCall | null;
   holeCount: number;
+  courseId: number | null;
+  playedOn: string;
   finalStandings: () => Standings;
 }) {
   const [host, setHost] = useState<HostState | null>(null);
@@ -126,7 +128,7 @@ export function useBroadcast(opts: {
       chain.current = chain.current.then(async () => {
         setStatus({ tone: "busy", text: h.ai ? `${COMMENTARY[toCommentary(hostRef.current?.style)].name ?? "The booth"} is calling it…` : "Sending…" });
         try {
-          const r = await sendCall({ code: h.code, hostKey: h.hostKey, kind, noAi: !h.ai, style: toCommentary(hostRef.current?.style), ...call });
+          const r = await sendCall({ code: h.code, hostKey: h.hostKey, kind, noAi: !h.ai, style: toCommentary(hostRef.current?.style), courseId: optsRef.current.courseId, playedOn: optsRef.current.playedOn, ...call });
           onSent?.();
           setStatus(
             r.ai || !h.ai

@@ -34,6 +34,8 @@ export type BroadcastRequest = {
   musicUrl?: string;
   noAi?: boolean;
   style?: Commentary;
+  courseId?: number | null; // for the sponsor read
+  playedOn?: string;
 };
 
 export type FeedEvent = {
@@ -42,7 +44,7 @@ export type FeedEvent = {
   hole: number | null;
   headline: string | null;
   lines: CallLine[];
-  data?: { storylines?: string[]; style?: Commentary } | null;
+  data?: { storylines?: string[]; style?: Commentary; sponsor?: number } | null;
   audio?: number[]; // lines that have a recorded announcer voice
   at: string;
 };

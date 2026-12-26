@@ -1314,3 +1314,30 @@ a.bannerCard:hover {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* A sponsor on the scorecard */
+.holeSponsor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fbf3d0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.holeSponsor small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.holeSponsor span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+a.holeSponsor strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

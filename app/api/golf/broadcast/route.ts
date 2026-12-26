@@ -5,6 +5,8 @@
 import { golfRpc } from "../../../golf/lib/api";
 import type { BroadcastRequest, CallLine, Feed } from "../../../golf/lib/broadcast";
 import { toCommentary } from "../../../golf/lib/commentary";
+import { dayTurn, getSponsors, sponsorRead } from "../../../golf/lib/sponsors";
+import { serviceRpc } from "../../../lib/integrations/server";
 import { BoothError, callTheShot, type PastCall } from "../../../lib/golf/announcer";
 import { recordCall } from "../../../lib/golf/voices";
 
@@ -47,7 +49,7 @@ export async function POST(req: Request) {
         kind: e.kind,
         hole: e.hole,
         headline: e.headline,
-        lines: e.lines,
+        lines: e.data?.sponsor ? e.lines.slice(0, -1) : e.lines, // the booth shouldn't riff on the ads
         storylines: e.data?.storylines,
       }));
       const call = await callTheShot(kind, facts, past, style);
@@ -62,6 +64,12 @@ export async function POST(req: Request) {
     }
   }
 
+  // A sponsor's line after every third hole, word for word. Not on a hole that is only being corrected.
+  const courseId = Number.isInteger(body.courseId) ? body.courseId! : null;
+  const hole = Number(body.hole) || 0;
+  const read = kind === "hole" && hole > 0 && !facts.startsWith("CORRECTION") ? sponsorRead(await getSponsors(), courseId, hole, dayTurn(String(body.playedOn ?? ""))) : null;
+  if (read) lines = [...lines, { voice: "pbp", text: read.text }];
+
   // Real announcer voices, recorded once here so every phone plays the same audio.
   const audio = await recordCall(lines, style).catch(() => null);
 
@@ -74,13 +82,14 @@ export async function POST(req: Request) {
         hole: body.hole ?? null,
         headline,
         lines,
-        data: { style, ...(storylines ? { storylines } : {}) },
+        data: { style, ...(storylines ? { storylines } : {}), ...(read ? { sponsor: read.sponsor.id } : {}) },
         audio: audio ?? [],
         ...(body.standings ? { standings: body.standings } : {}),
         ...(typeof body.musicUrl === "string" ? { musicUrl: body.musicUrl } : {}),
       },
     });
     if (!posted?.id) return Response.json({ error: posted?.error || "The call did not go out." }, { status: 403 });
+    if (read) await serviceRpc("golf_sponsor_count", { p: { course: courseId ?? 0, items: [{ id: read.sponsor.id, spot: "air" }] } }).catch((e: Error) => console.error("[golf-sponsor]", e.message));
     return Response.json({ id: posted.id, ai, voices: Boolean(audio?.some(Boolean)), note });
   } catch (e) {
     console.error("golf broadcast post failed", e);

@@ -58,6 +58,8 @@ import type { MapShot } from "../HoleMap";
 import GpsPanel, { SEAT_COLORS } from "../GpsPanel";
 import { useBroadcast } from "../BroadcastPanel";
 import { dotsHoleCall, dotsStandings, startFacts, type DotsCtx } from "../lib/broadcast";
+import { dayTurn, pickSponsor, type Sponsor } from "../lib/sponsors";
+import HoleSponsor from "../HoleSponsor";
 import styles from "../golf.module.css";
 
 type RoundBet = { front: number; back: number; total: number; perDot: number };
@@ -125,6 +127,7 @@ export default function PointsScorecard({
   courses,
   settings,
   roster,
+  sponsors = [],
   stats = [],
   pin = "",
   guest,
@@ -132,6 +135,7 @@ export default function PointsScorecard({
   courses: Course[];
   settings: GolfSettings;
   roster: string[];
+  sponsors?: Sponsor[];
   stats?: PlayerStat[];
   pin?: string;
   guest?: { code: string; setup: TeamCardSetup };
@@ -189,6 +193,8 @@ export default function PointsScorecard({
     players: names,
     pin,
     holeCount: course?.holes.length ?? 0,
+    courseId: draft.courseId,
+    playedOn: draft.playedOn,
     startFacts: () => startFacts({ format: "points", course: course?.name ?? "", names, teams }),
     holeCall: (idx) => (course && draft.phase !== "setup" ? dotsHoleCall(dotsCtx(), idx) : null),
     finalStandings: () => dotsStandings(dotsCtx()),
@@ -749,6 +755,13 @@ export default function PointsScorecard({
   const entry = draft.holes[i];
   const outcome = scorePointsHole(holeInputs[i], rules);
   const commentOpen = commentHole === i;
+  const turn = dayTurn(draft.playedOn);
+  const holeSponsor = pickSponsor(sponsors, "card", course.id, hole.number, turn);
+  // Par 3s also have closest to the pin: a different sponsor from the hole's when there is one.
+  const pinSponsor = hasGreenie(hole.par)
+    ? (pickSponsor(sponsors.filter((s) => s.id !== holeSponsor?.id), "pin", course.id, hole.number, turn) ?? pickSponsor(sponsors, "pin", course.id, hole.number, turn))
+    : null;
+  const seenKey = `${draft.playedOn}|${course.id}|${names.join(",")}|${hole.number}`;
   // Rounds already under way with shots picked keep tracking until it is turned off.
   const tracking = Boolean(draft.scramble) && (draft.trackShots ?? draft.holes.some((h) => TEAMS.some((t) => h.shots?.[t]?.some((x) => typeof x === "number"))));
   const setStroke = (seat: number, delta: number) => {
@@ -834,6 +847,13 @@ export default function PointsScorecard({
             {yards ? ` · ${yards}` : ""}
           </span>
         </div>
+        <HoleSponsor
+          sponsor={holeSponsor}
+          spot="card"
+          label={`Hole ${hole.number} is brought to you by`}
+          courseId={course.id}
+          seenKey={seenKey}
+        />
         {split && <SyncLine sync={sync} guest={Boolean(guest)} />}
         {(gps.on || gps.error) && (
           <GpsPanel
@@ -939,6 +959,7 @@ export default function PointsScorecard({
             </div>
           );
         })}
+        <HoleSponsor sponsor={pinSponsor} spot="pin" label="Closest to the pin, presented by" courseId={course.id} seenKey={seenKey} />
 
         {theirs && (
           <div className={styles.shotBox}>

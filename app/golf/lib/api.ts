@@ -108,6 +108,7 @@ export type WolfRulesSetting = { teamWin: number; opponentsWin: number; loneWin:
 export type Group = {
   slug: string;
   name: string;
+  house?: boolean; // the group that also manages Golf Buddy's sponsors
   kind?: "group" | "club" | "tournament";
   details?: { about?: string; course?: string; place?: string; website?: string; date?: string; time?: string; notes?: string };
 };

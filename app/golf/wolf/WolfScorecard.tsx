@@ -10,6 +10,8 @@ import GpsPanel from "../GpsPanel";
 import { useGps } from "../lib/useGps";
 import { useBroadcast } from "../BroadcastPanel";
 import { startFacts, wolfHoleCall, wolfStandings, type WolfCtx } from "../lib/broadcast";
+import { dayTurn, pickSponsor, type Sponsor } from "../lib/sponsors";
+import HoleSponsor from "../HoleSponsor";
 import styles from "../golf.module.css";
 
 type HoleEntry = { strokes: (number | null)[]; partnerSeat: number | null; loneWolf: boolean; comment: string };
@@ -51,11 +53,13 @@ export default function WolfScorecard({
   courses,
   settings,
   roster,
+  sponsors = [],
   pin = "",
 }: {
   courses: Course[];
   settings: GolfSettings;
   roster: string[];
+  sponsors?: Sponsor[];
   pin?: string;
 }) {
   const panelRules = settings.games.wolf.rules;
@@ -107,6 +111,8 @@ export default function WolfScorecard({
     players: names,
     pin,
     holeCount: course?.holes.length ?? 0,
+    courseId: draft.courseId,
+    playedOn: draft.playedOn,
     startFacts: () => startFacts({ format: "wolf", course: course?.name ?? "", names, bet, first: names[0] }),
     holeCall: (idx) => (course && draft.phase !== "setup" ? wolfHoleCall(wolfCtx(), idx) : null),
     finalStandings: () => wolfStandings(wolfCtx()),
@@ -364,6 +370,13 @@ export default function WolfScorecard({
           </span>
         </div>
         {yards && <p className={styles.holeMeta}>{yards}</p>}
+        <HoleSponsor
+          sponsor={pickSponsor(sponsors, "card", course.id, hole.number, dayTurn(draft.playedOn))}
+          spot="card"
+          label={`Hole ${hole.number} is brought to you by`}
+          courseId={course.id}
+          seenKey={`${draft.playedOn}|${course.id}|${names.join(",")}|${hole.number}`}
+        />
         <GpsPanel gps={gps} tee={hole.tee} green={hole.green} hint="Yards to the green." />
         {!outcome && (
           <p className={styles.waiting} role="status">

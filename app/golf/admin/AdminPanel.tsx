@@ -5,6 +5,7 @@ import { formatDate, golfRpc, normalizeSettings, playerHref, type GolfSettings, 
 import CourseMaps from "./CourseMaps";
 import ScanCard from "./ScanCard";
 import PhotoPicker from "../me/PhotoPicker";
+import Sponsors from "./Sponsors";
 import GroupSetup from "./GroupSetup";
 import styles from "../golf.module.css";
 
@@ -35,7 +36,7 @@ type AdminData = {
   loginCode?: string; // only right after "Create sign-in code"
   loginCodeFor?: string;
 };
-type Tab = "setup" | "settings" | "players" | "course" | "maps" | "rounds" | "pins";
+type Tab = "setup" | "sponsors" | "settings" | "players" | "course" | "maps" | "rounds" | "pins";
 type PlayerForm = {
   id?: number;
   name: string;
@@ -267,6 +268,7 @@ export default function AdminPanel({ start = "settings" }: { start?: Tab }) {
     ["maps", "Course maps"],
     ["rounds", "Rounds"],
     ["pins", "PINs"],
+    ...(settings.group?.house ? [["sponsors", "Sponsors"] as [Tab, string]] : []),
   ];
 
   return (
@@ -644,6 +646,7 @@ export default function AdminPanel({ start = "settings" }: { start?: Tab }) {
         </section>
       )}
 
+      {tab === "sponsors" && <Sponsors pin={pin} />}
       {tab === "setup" && settings.group && (
         <GroupSetup group={settings.group} pin={pin} onSaved={() => call("get", {}, pin, "Saved. Your players see it now.")} />
       )}
