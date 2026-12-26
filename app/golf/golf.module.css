@@ -1252,3 +1252,37 @@ a.bannerCard:hover {
     display: none;
   }
 }
+
+/* Groups: invite link, sign-up */
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.invite code {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.consent {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 0 0 18px;
+}
+.consent input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--green);
+}
+.golf .formTitle {
+  font-size: 1.9rem;
+  margin: 0 0 10px;
+}

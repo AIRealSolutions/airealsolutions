@@ -9,6 +9,7 @@ import { liveHref, sendCall, startBroadcast, type CallLine, type EventKind, type
 import { COMMENTARY, COMMENTARY_KEYS, toCommentary, type Commentary } from "./lib/commentary";
 import LivePlayer from "./live/LivePlayer";
 import { unlockSound } from "./live/sound";
+import Visibility from "./Visibility";
 import styles from "./golf.module.css";
 
 const HOST_KEY = "golfbuddy.broadcast.host.v1";
@@ -177,6 +178,7 @@ export function useBroadcast(opts: {
     return () => clearTimeout(timer);
   }, [cardWait]);
 
+  const [isPublic, setPublic] = useState(false);
   const goLive = async () => {
     unlockSound(); // must happen inside the tap
     setStarting(true);
@@ -192,6 +194,7 @@ export function useBroadcast(opts: {
         course: opts.courseName,
         players: opts.players,
         musicUrl: musicUrl.trim() || undefined,
+        public: isPublic,
       });
       update({ code, hostKey, roundKey: opts.roundKey, sent: {}, ai: true, style, sound: true });
       setListenHere(true);
@@ -299,6 +302,7 @@ export function useBroadcast(opts: {
             <span>Music stream link for everyone (optional)</span>
             <input className={styles.input} type="url" inputMode="url" value={musicUrl} placeholder="https://… (each phone can also pick its own songs)" onChange={(e) => setMusicUrl(e.target.value)} />
           </label>
+          <Visibility isPublic={isPublic} onChange={setPublic} />
           <button type="button" className={`button ${styles.greenButton}`} onClick={goLive} disabled={starting}>
             {starting ? "Going live…" : "🔴 Go live"}
           </button>

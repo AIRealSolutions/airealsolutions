@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import styles from "../golf/golf.module.css";
 
-type Info = { admin: boolean; players: { id: number; name: string }[] };
+type Group = { slug: string; name: string; admin: boolean; players: { id: number; name: string }[] };
+type Info = { groups: Group[] };
+type Run = (work: () => Promise<void>) => Promise<void>;
 
 async function post<T>(body: object): Promise<T> {
   const res = await fetch("/golf/me/recover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -17,10 +19,6 @@ export default function RecoverForm() {
   const [info, setInfo] = useState<Info | null>(null);
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
-  const [pin, setPin] = useState("");
-  const [again, setAgain] = useState("");
-  const [pinSaved, setPinSaved] = useState(false);
-  const [player, setPlayer] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
@@ -53,12 +51,6 @@ export default function RecoverForm() {
     read();
   }, []);
 
-  const signIn = (id: number) =>
-    run(async () => {
-      await post({ action: "player", token, player: id });
-      window.location.assign("/golf/me");
-    });
-
   const message = error && (
     <p className={styles.error} role="alert">
       {error}
@@ -69,94 +61,14 @@ export default function RecoverForm() {
     return (
       <>
         {message}
-        {info.admin && (
-          <section className={styles.card}>
-            <p className="eyebrow">Site owner</p>
-            <h2>Set a new admin PIN</h2>
-            {pinSaved ? (
-              <>
-                <p className={styles.notice} role="status">
-                  Your new admin PIN is saved.
-                </p>
-                <a className={`button ${styles.greenButton}`} href="/golf/admin">
-                  Open control panel
-                </a>
-              </>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (pin !== again) return setError("The two PINs don't match.");
-                  void run(async () => {
-                    await post({ action: "admin_pin", token, pin });
-                    setPinSaved(true);
-                  });
-                }}
-              >
-                {[
-                  { label: "New admin PIN (4 to 8 digits)", value: pin, set: setPin },
-                  { label: "Type it again", value: again, set: setAgain },
-                ].map((f) => (
-                  <label key={f.label} className={styles.field}>
-                    <span>{f.label}</span>
-                    <input
-                      className={styles.input}
-                      type="password"
-                      inputMode="numeric"
-                      autoComplete="new-password"
-                      minLength={4}
-                      maxLength={8}
-                      required
-                      value={f.value}
-                      onChange={(e) => f.set(e.target.value.replace(/\D/g, ""))}
-                    />
-                  </label>
-                ))}
-                <button type="submit" className={`button ${styles.greenButton}`} disabled={busy}>
-                  Save admin PIN
-                </button>
-              </form>
-            )}
-          </section>
-        )}
-        {info.players.length > 0 ? (
-          <section className={styles.card}>
-            <p className="eyebrow">Player sign-in</p>
-            <h2>{info.players.length === 1 ? `Welcome back, ${info.players[0].name}` : "Which player are you?"}</h2>
-            <p className={styles.muted}>You&apos;ll be signed in, then you can choose a new PIN.</p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void signIn(info.players.length === 1 ? info.players[0].id : Number(player));
-              }}
-            >
-              {info.players.length > 1 && (
-                <label className={styles.field}>
-                  <span>Your name</span>
-                  <select className={styles.select} required value={player} onChange={(e) => setPlayer(e.target.value)}>
-                    <option value="" disabled>
-                      Pick your name
-                    </option>
-                    {info.players.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <button type="submit" className={`button ${styles.greenButton}`} disabled={busy}>
-                Sign me in
-              </button>
-            </form>
-          </section>
-        ) : (
-          !info.admin && (
+        {info.groups.map((g) => (
+          <GroupCards key={g.slug} group={g} many={info.groups.length > 1} token={token} busy={busy} run={run} fail={setError} />
+        ))}
+        {!info.groups.length && (
             <section className={styles.card}>
-              <h2>No player uses this email</h2>
+              <h2>No group uses this email</h2>
               <p className={styles.muted}>Ask the organizer to add it to your player details, or to text you a sign-in code.</p>
             </section>
-          )
         )}
       </>
     );
@@ -191,8 +103,7 @@ export default function RecoverForm() {
           }}
         >
           <p className={styles.muted}>
-            Enter the email on your player details and we&apos;ll send you a link to get back in. Forgot the admin PIN? Use the email you sign in to AI
-            Real Solutions with.
+            Enter the email on your player details, or the one you started your group with, and we&apos;ll send you a link to get back in.
           </p>
           <label className={styles.field}>
             <span>Email</span>
@@ -209,5 +120,104 @@ export default function RecoverForm() {
         </a>
       </p>
     </section>
+  );
+}
+
+/** What one group lets this person do: set the admin PIN (organizers), sign back in (players). */
+function GroupCards({ group, many, token, busy, run, fail }: { group: Group; many: boolean; token: string; busy: boolean; run: Run; fail: (e: string) => void }) {
+  const [pin, setPin] = useState("");
+  const [again, setAgain] = useState("");
+  const [pinSaved, setPinSaved] = useState(false);
+  const [player, setPlayer] = useState("");
+  const signIn = (id: number) =>
+    run(async () => {
+      await post({ action: "player", token, player: id, group: group.slug });
+      window.location.assign("/golf/me");
+    });
+  return (
+    <>
+      {group.admin && (
+        <section className={styles.card}>
+          <p className="eyebrow">{many ? group.name : "Organizer"}</p>
+          <h2>Set a new admin PIN</h2>
+          {pinSaved ? (
+            <>
+              <p className={styles.notice} role="status">
+                Your new admin PIN is saved.
+              </p>
+              <a className={`button ${styles.greenButton}`} href="/golf/admin">
+                Open control panel
+              </a>
+            </>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (pin !== again) return fail("The two PINs don't match.");
+                void run(async () => {
+                  await post({ action: "admin_pin", token, pin, group: group.slug });
+                  setPinSaved(true);
+                });
+              }}
+            >
+              {[
+                { label: "New admin PIN (4 to 8 digits)", value: pin, set: setPin },
+                { label: "Type it again", value: again, set: setAgain },
+              ].map((f) => (
+                <label key={f.label} className={styles.field}>
+                  <span>{f.label}</span>
+                  <input
+                    className={styles.input}
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="new-password"
+                    minLength={4}
+                    maxLength={8}
+                    required
+                    value={f.value}
+                    onChange={(e) => f.set(e.target.value.replace(/\D/g, ""))}
+                  />
+                </label>
+              ))}
+              <button type="submit" className={`button ${styles.greenButton}`} disabled={busy}>
+                Save admin PIN
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+      {group.players.length > 0 && (
+        <section className={styles.card}>
+          <p className="eyebrow">{many ? group.name : "Player sign-in"}</p>
+          <h2>{group.players.length === 1 ? `Welcome back, ${group.players[0].name}` : "Which player are you?"}</h2>
+          <p className={styles.muted}>You&apos;ll be signed in, then you can choose a new PIN.</p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void signIn(group.players.length === 1 ? group.players[0].id : Number(player));
+            }}
+          >
+            {group.players.length > 1 && (
+              <label className={styles.field}>
+                <span>Your name</span>
+                <select className={styles.select} required value={player} onChange={(e) => setPlayer(e.target.value)}>
+                  <option value="" disabled>
+                    Pick your name
+                  </option>
+                  {group.players.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button type="submit" className={`button ${styles.greenButton}`} disabled={busy}>
+              Sign me in
+            </button>
+          </form>
+        </section>
+      )}
+    </>
   );
 }

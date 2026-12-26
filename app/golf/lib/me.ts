@@ -16,6 +16,7 @@ export type Me = {
   phone: string | null;
   handicap: number | null;
   hasPin: boolean;
+  contactOk?: boolean;
 };
 
 export async function getPlayerToken() {

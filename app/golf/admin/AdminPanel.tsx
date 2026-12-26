@@ -5,6 +5,7 @@ import { formatDate, golfRpc, normalizeSettings, playerHref, type GolfSettings, 
 import CourseMaps from "./CourseMaps";
 import ScanCard from "./ScanCard";
 import PhotoPicker from "../me/PhotoPicker";
+import InviteLink from "../InviteLink";
 import styles from "../golf.module.css";
 
 type Player = {
@@ -264,7 +265,7 @@ export default function AdminPanel() {
     ["course", "Add a course"],
     ["maps", "Course maps"],
     ["rounds", "Rounds"],
-    ["pins", "PINs"],
+    ["pins", "Group & PINs"],
   ];
 
   return (
@@ -642,6 +643,14 @@ export default function AdminPanel() {
         </section>
       )}
 
+      {tab === "pins" && settings?.group && (
+        <GroupBox
+          key={settings.group.name}
+          group={settings.group}
+          pin={pin}
+          onRenamed={() => call("get", {}, pin, "Group name saved.")}
+        />
+      )}
       {tab === "pins" && (
         <section className={styles.card} style={{ maxWidth: 640 }}>
           <h2>PINs</h2>
@@ -683,6 +692,39 @@ export default function AdminPanel() {
         </section>
       )}
     </div>
+  );
+}
+
+/** The group's name and the link that opens it on a player's phone. */
+function GroupBox({ group, pin, onRenamed }: { group: { slug: string; name: string }; pin: string; onRenamed: () => Promise<unknown> }) {
+  const [name, setName] = useState(group.name);
+  const [error, setError] = useState("");
+  return (
+    <section className={styles.card} style={{ maxWidth: 640 }}>
+      <h2>Your group</h2>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError("");
+          const r = await golfRpc<{ error?: string }>("golf_group_rename", { p_pin: pin, p_name: name }).catch((x: Error) => ({ error: x.message }));
+          if (r.error) setError(r.error);
+          else await onRenamed();
+        }}
+      >
+        <label className={styles.field}>
+          <span>Group name</span>
+          <input className={styles.input} value={name} minLength={2} maxLength={60} required onChange={(e) => setName(e.target.value)} />
+        </label>
+        {error && <p className={styles.error}>{error}</p>}
+        <button type="submit" className={`button ${styles.greenButton}`} disabled={name.trim() === group.name}>
+          Save name
+        </button>
+      </form>
+      <p className={styles.muted} style={{ marginTop: 20 }}>
+        Text this link to your players. It opens the group on their phone.
+      </p>
+      <InviteLink slug={group.slug} name={group.name} />
+    </section>
   );
 }
 

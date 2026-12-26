@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import styles from "./golf.module.css";
 
 const KINDS = {
-  group: { tab: "My group", org: "Group or event name", detail: "How many players, and when?", place: "Where do you play?", button: "Set up my group" },
+  group: { tab: "A bigger event", org: "Group or event name", detail: "How many players, and when?", place: "Where do you play?", button: "Tell us about it" },
   course: { tab: "A golf course", org: "Course name", detail: "Your role at the course", place: "City and state", button: "Talk about my course" },
   sponsor: { tab: "A sponsor", org: "Business name", detail: "What do you sell?", place: "Area you want to reach", button: "Ask about sponsoring" },
 } as const;
@@ -12,7 +12,7 @@ type Kind = keyof typeof KINDS;
 
 /** Golf leads go into the Office CRM through the same intake as the contact page (/api/office/leads). */
 export default function LeadForm() {
-  const [kind, setKind] = useState<Kind>("group");
+  const [kind, setKind] = useState<Kind>("course");
   const [started, setStarted] = useState(0);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");

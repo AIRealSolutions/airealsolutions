@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PIN_STORAGE_KEY, submitRound } from "./lib/api";
+import Visibility from "./Visibility";
 import styles from "./golf.module.css";
 
 type Props = {
@@ -21,6 +22,7 @@ export default function PostRound({ pinRequired, defaultPin = "", draftKey, buil
   const [askPin, setAskPin] = useState(pinRequired && !defaultPin);
   const [error, setError] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
+  const [isPublic, setPublic] = useState(false);
 
   useEffect(() => {
     try {
@@ -35,7 +37,7 @@ export default function PostRound({ pinRequired, defaultPin = "", draftKey, buil
     setPosting(true);
     setError(null);
     try {
-      const id = await submitRound({ ...payload, pin: pin.trim() });
+      const id = await submitRound({ ...payload, public: isPublic, pin: pin.trim() });
       try {
         localStorage.setItem(PIN_STORAGE_KEY, pin.trim());
         localStorage.removeItem(draftKey);
@@ -52,6 +54,7 @@ export default function PostRound({ pinRequired, defaultPin = "", draftKey, buil
 
   return (
     <>
+      <Visibility isPublic={isPublic} onChange={setPublic} />
       {askPin && (
         <label className={styles.field} style={{ marginTop: 16 }}>
           <span>Group PIN</span>

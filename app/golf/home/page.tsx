@@ -1,5 +1,7 @@
 import { formatDate, getSettings, golfRead, type RecentRound } from "../lib/api";
+import { signedIn } from "../lib/me";
 import { getPin } from "../lib/pin";
+import InviteLink from "../InviteLink";
 import styles from "../golf.module.css";
 
 export const metadata = {
@@ -13,6 +15,7 @@ export default async function GolfHome() {
     golfRead<RecentRound[]>("golf_recent_rounds", { p_limit: 8, p_pin: await getPin() }, []),
     getSettings(),
   ]);
+  const member = await signedIn();
   const w = settings.games.wolf.rules;
   const t = settings.games.points.rules;
   const bet = settings.betPerPoint;
@@ -20,7 +23,7 @@ export default async function GolfHome() {
   return (
     <div className={styles.wrap}>
       <section className={styles.hero}>
-        <p className="eyebrow">Golf Buddy</p>
+        <p className="eyebrow">{settings.group?.name ?? "Golf Buddy"}</p>
         <h1>
           Keep score on your phone. <span>Settle it on the leaderboard.</span>
         </h1>
@@ -109,6 +112,22 @@ export default async function GolfHome() {
           </a>
         </p>
       </section>
+
+      {member && settings.group && (
+        <section className={styles.card} id="invite">
+          <h2>Invite your group</h2>
+          <p className={styles.muted}>
+            Text this link to your players. It opens {settings.group.name} on their phone, so they can follow every round. To let someone sign in, add them under
+            Players in the control panel and text them a sign-in code.
+          </p>
+          <InviteLink slug={settings.group.slug} name={settings.group.name} />
+          <p style={{ margin: "14px 0 0" }}>
+            <a className={styles.playerLink} href="/golf/admin">
+              Open the control panel
+            </a>
+          </p>
+        </section>
+      )}
 
       <p className={styles.muted} style={{ textAlign: "center" }}>
         Know a group, a course or a business that should be part of this?{" "}

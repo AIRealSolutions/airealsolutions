@@ -2,8 +2,7 @@ import { redirect } from "next/navigation";
 import { pageMetadata } from "../lib/seo";
 import LeadForm from "./LeadForm";
 import Scoreboard from "./Scoreboard";
-import { signedIn } from "./lib/me";
-import { getPin } from "./lib/pin";
+import { currentGroup, NO_GROUP } from "./lib/group";
 import styles from "./golf.module.css";
 
 export const metadata = pageMetadata({
@@ -21,7 +20,7 @@ const SAMPLE = [
 
 export default async function GolfFront({ searchParams }: { searchParams: Promise<{ about?: string }> }) {
   // Players already in a group go to their group's page; ?about=1 shows them this one.
-  if ((await searchParams).about === undefined && ((await getPin()) || (await signedIn()))) redirect("/golf/home");
+  if ((await searchParams).about === undefined && (await currentGroup()) !== NO_GROUP) redirect("/golf/home");
 
   return (
     <div className={styles.wrap}>
@@ -34,8 +33,8 @@ export default async function GolfFront({ searchParams }: { searchParams: Promis
             Keep the card on the course, put every hole on the scoreboard, and let the announcers call it live for everyone who couldn&apos;t make it.
           </p>
           <div className={styles.actions}>
-            <a className={`button ${styles.greenButton}`} href="#start-group">
-              Set up my group
+            <a className={`button ${styles.greenButton}`} href="/golf/new">
+              Start my group
             </a>
             <a className="button button-secondary" href="#courses">
               I run a golf course
@@ -45,6 +44,10 @@ export default async function GolfFront({ searchParams }: { searchParams: Promis
             Already playing?{" "}
             <a className={styles.playerLink} href="/golf/home">
               Open your group
+            </a>{" "}
+            or{" "}
+            <a className={styles.playerLink} href="/golf/matches">
+              see public matches
             </a>
           </p>
         </div>
@@ -84,7 +87,10 @@ export default async function GolfFront({ searchParams }: { searchParams: Promis
           </div>
         </dl>
         <p className={styles.muted}>
-          We&apos;re setting up new groups one at a time. A game holds up to 8 players today. Planning a bigger event? Tell us the date and we&apos;ll talk it through.
+          Free for players. Each match is private or public, your choice, and you can share a link to either. A game holds up to 8 players today.{" "}
+          <a className={styles.playerLink} href="#start-group">
+            Planning a bigger event? Tell us the date.
+          </a>
         </p>
       </section>
 

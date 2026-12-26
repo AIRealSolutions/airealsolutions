@@ -4,6 +4,7 @@
 // 27-hole clubs: pick which nines are played together; each pair becomes its own 18-hole course.
 import { useState } from "react";
 import { golfRpc } from "../lib/api";
+import { currentGroup } from "../lib/group";
 import {
   SLOTS,
   combo,
@@ -85,7 +86,7 @@ export default function ScanCard({ pin }: { pin: string }) {
       const res = await fetch("/api/golf/scan-card", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin, images: photos.map((p) => ({ mediaType: "image/jpeg", data: p.data })) }),
+        body: JSON.stringify({ pin, group: await currentGroup(), images: photos.map((p) => ({ mediaType: "image/jpeg", data: p.data })) }),
       });
       const body = (await res.json().catch(() => ({}))) as { reading?: CardReading; error?: string };
       if (!res.ok || !body.reading) throw new Error(body.error || "The card could not be read.");

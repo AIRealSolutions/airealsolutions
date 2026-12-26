@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { formatDate, golfRead, type Course, type SavedRound } from "../../lib/api";
 import { shotYards, type Spot } from "../../lib/geo";
+import { signedIn } from "../../lib/me";
 import { getPin } from "../../lib/pin";
 import { CREDITS, GREENIE, hasGreenie, TEAM_NAMES, nassauOf, scoreLabel, type Team } from "../../lib/points";
 import { money, settleDots, settleWolf } from "../../lib/settle";
 import { roundShotStats } from "../../lib/skill";
 import Scoreboard from "../../Scoreboard";
+import RoundVisibility from "./RoundVisibility";
 import ShareButton from "./ShareButton";
 import ShotMap, { type ShotMapHole, type ShotTrack } from "./ShotMap";
 import { SEAT_COLORS } from "../../GpsPanel";
@@ -16,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function getRound(id: string) {
   if (!UUID.test(id)) return null;
-  const round = await golfRead<SavedRound | null>("golf_round", { p_id: id, p_pin: await getPin() }, null, 60);
+  const round = await golfRead<SavedRound | null>("golf_round", { p_id: id, p_pin: await getPin() }, null, 0);
   return round?.players?.length && round.holes?.length ? round : null;
 }
 
@@ -44,7 +46,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       ? `Black Belt ${round.teamPoints.black} dots, White Belt ${round.teamPoints.white} dots`
       : round.players.map((p) => `${p.name} ${p.points}`).join(", ");
   const description = `${formatDate(round.playedOn)} · ${score}. Scored with Golf Buddy by AI Real Solutions.`;
-  return { title, description, openGraph: { title, description, siteName: "Golf Buddy by AI Real Solutions" } };
+  return { title, description, robots: { index: false }, openGraph: { title, description, siteName: "Golf Buddy by AI Real Solutions" } };
 }
 
 function TeamTag({ team }: { team: Team | null }) {
@@ -82,7 +84,8 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
         bet,
       )
     : null;
-  const hasMoney = isPoints ? bet > 0 || nassau.front > 0 || nassau.back > 0 || nassau.total > 0 : bet > 0;
+  // Bets are the group's own business.
+  const hasMoney = round.mine !== false && (isPoints ? bet > 0 || nassau.front > 0 || nassau.back > 0 || nassau.total > 0 : bet > 0);
   const shotStats = scramble ? roundShotStats(round.holes, bySeat.map((p) => p.seat)) : [];
   const shotsTracked = shotStats.some((s) => s.used > 0);
   const topShots = Math.max(0, ...shotStats.map((s) => s.used));
@@ -143,6 +146,7 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
     <div className={styles.wrap}>
       <section className={styles.hero}>
         <p className="eyebrow">
+          {round.group ? `${round.group} · ` : ""}
           {isPoints ? (scramble ? "Dots · Captain's choice" : "Dots") : "Wolf"} · {round.course.name} · {formatDate(round.playedOn)}
         </p>
         <h1>
@@ -150,10 +154,17 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
         </h1>
         <div className={styles.actions}>
           <ShareButton />
-          <a className="button button-secondary" href={isPoints ? "/golf/points" : "/golf/wolf"}>
-            Start a new round
-          </a>
+          {round.mine === false ? (
+            <a className="button button-secondary" href="/golf?about=1">
+              What is Golf Buddy?
+            </a>
+          ) : (
+            <a className="button button-secondary" href={isPoints ? "/golf/points" : "/golf/wolf"}>
+              Start a new round
+            </a>
+          )}
         </div>
+        {round.mine && (await signedIn()) && <RoundVisibility id={round.id} initial={Boolean(round.public)} />}
       </section>
 
       {isPoints && round.teamPoints && (
