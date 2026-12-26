@@ -14,7 +14,7 @@ export default function RecoverPage() {
   return (
     <main className={`${styles.golf} ${serif.variable}`}>
       <header className="site-header">
-        <a className="brand" href="/golf">
+        <a className="brand" href="/golf/home">
           <span className="brand-mark">
             <img src="/brand/lightbulb-ai.svg" alt="" width="64" height="64" />
           </span>

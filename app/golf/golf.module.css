@@ -1100,3 +1100,155 @@ a.bannerCard:hover {
 .board .boardOver {
   color: var(--green);
 }
+
+/* Front page */
+.golf .navFront a:first-child {
+  display: inline-flex;
+}
+.frontHero {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 48px;
+  align-items: center;
+  padding: 40px 0 48px;
+}
+.golf .frontHero h1 {
+  font-size: clamp(2.2rem, 5vw, 3.9rem);
+  line-height: 1.12;
+  margin-bottom: 20px;
+}
+.golf .frontHero h1 span {
+  font-weight: 400;
+  color: var(--green);
+}
+.onAir {
+  margin: 0;
+  background: var(--green-deep);
+  color: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.onAir figcaption {
+  padding: 18px 22px 0;
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+.onAir blockquote {
+  margin: 0;
+  padding: 10px 22px 22px;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  line-height: 1.45;
+}
+.onAir p {
+  margin: 0;
+  padding: 12px 22px;
+  background: var(--gold-bright);
+  color: var(--green-deep);
+  font-size: 0.92rem;
+}
+.golf .frontSection h2,
+.golf .frontBand h2 {
+  font-size: clamp(1.7rem, 3.4vw, 2.4rem);
+  margin-bottom: 12px;
+}
+.frontSection {
+  padding: 48px 0;
+  scroll-margin-top: 10px;
+}
+.frontList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 48px;
+  margin: 26px 0;
+}
+.frontList > div {
+  border-top: 1px solid var(--line);
+  padding: 18px 0;
+}
+.frontList dt {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--green-deep);
+}
+.frontList dd {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+.frontBand {
+  background: var(--green);
+  color: #fff;
+  border-radius: 8px;
+  padding: 44px;
+  scroll-margin-top: 20px;
+}
+.frontBand > div {
+  max-width: 680px;
+  font-size: 1.08rem;
+}
+.golf .frontBand h2 {
+  color: #fff;
+}
+.goldButton {
+  background: var(--gold-bright);
+  color: var(--green-deep);
+}
+.spots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin: 26px 0;
+}
+.spots h3 {
+  margin: 16px 0 4px;
+}
+.spots p {
+  margin: 0;
+  color: var(--muted);
+}
+.spotCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 116px;
+  padding: 16px 18px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--gold-bright);
+  border-radius: 6px;
+}
+.spotCard strong {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  color: var(--green-deep);
+}
+.leadGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+@media (max-width: 800px) {
+  .frontHero,
+  .frontList,
+  .spots,
+  .leadGrid {
+    grid-template-columns: 1fr;
+  }
+  .frontHero {
+    gap: 30px;
+    padding: 20px 0 34px;
+  }
+  .frontBand {
+    padding: 28px 22px;
+  }
+}
+@media (max-width: 440px) {
+  .golf .navFront {
+    gap: 12px;
+    font-size: 0.82rem;
+  }
+  .golf .navFront a:nth-child(-n + 3) {
+    display: none;
+  }
+}
