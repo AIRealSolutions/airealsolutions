@@ -63,7 +63,7 @@ export const audioHref = (code: string, eventId: number, line: number) => `/api/
 
 export const liveHref = (code: string) => `/golf/live/${encodeURIComponent(code.toUpperCase())}`;
 
-export async function startBroadcast(pin: string, p: { title: string; format: "wolf" | "points"; course: string; players: string[]; musicUrl?: string }) {
+export async function startBroadcast(pin: string, p: { title: string; format: "wolf" | "points"; course: string; players: string[]; musicUrl?: string; public?: boolean }) {
   const r = await golfStart<{ code?: string; hostKey?: string; error?: string }>("golf_broadcast_start", p, pin);
   if (!r?.code || !r.hostKey) throw new Error(r?.error || "Could not start the broadcast.");
   return { code: r.code, hostKey: r.hostKey };

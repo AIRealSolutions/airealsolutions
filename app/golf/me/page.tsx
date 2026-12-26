@@ -111,12 +111,16 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
               </select>
             </label>
             <label className={styles.field}>
-              <span>Email (only the organizer sees it; also resets a forgotten PIN)</span>
+              <span>Email (other players don't see it; also resets a forgotten PIN)</span>
               <input className={styles.input} name="email" type="email" defaultValue={me.email ?? ""} maxLength={120} autoComplete="email" />
             </label>
             <label className={styles.field}>
-              <span>Phone (only the organizer sees it)</span>
+              <span>Phone (other players don't see it)</span>
               <input className={styles.input} name="phone" type="tel" defaultValue={me.phone ?? ""} maxLength={30} autoComplete="tel" />
+            </label>
+            <label className={styles.consent}>
+              <input type="checkbox" name="contactOk" defaultChecked={Boolean(me.contactOk)} />
+              <span>Golf Buddy and the courses I play may email or text me about golf and offers.</span>
             </label>
             <p className={styles.muted}>
               Handicap: <strong>{me.handicap ?? "not set"}</strong>. The organizer keeps handicaps up to date because they set fair teams.

@@ -23,7 +23,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ["/contact", 0.7, "monthly"],
     ["/site-map", 0.4, "monthly"],
     ["/golf", 0.7, "monthly"],
-    ["/golf/leaderboard", 0.3, "daily"],
+    ["/golf/new", 0.6, "monthly"],
+    ["/golf/matches", 0.3, "daily"],
   ];
   return entries.map(([path, priority, changeFrequency]) => ({ url: abs(path), lastModified, changeFrequency, priority }));
 }

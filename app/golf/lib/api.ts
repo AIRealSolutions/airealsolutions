@@ -1,6 +1,7 @@
 // Golf Buddy data access. Everything goes through SECURITY DEFINER RPCs in the
 // shared Supabase project (see docs/golfbuddy-database.sql), so only the
 // browser-safe publishable key is ever used here.
+import { currentGroup } from "./group";
 import type { PlayerStat } from "./skill";
 /** Public address used for shared links. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://airealsolutions.com").replace(/\/$/, "");
@@ -47,6 +48,9 @@ export type SavedRound = {
   teamPoints: { black: number; white: number } | null;
   playedOn: string;
   submittedBy: string | null;
+  public?: boolean;
+  mine?: boolean; // the reader is in the group that played it
+  group?: string;
   course: { id: number; name: string; city: string | null; state: string | null };
   players: { seat: number; name: string; team: "black" | "white" | null; result: "win" | "loss" | "tie" | null; points: number; strokes: number }[];
   holes: SavedHole[];
@@ -55,10 +59,12 @@ export type RecentRound = { id: string; format: "wolf" | "points"; playedOn: str
 export type LeaderRow = { name: string; rounds: number; points: number; wins: number; losses: number; ties: number; avgStrokes: number };
 export type TeamRecord = { rounds: number; blackWins: number; whiteWins: number; ties: number; blackPoints: number; whitePoints: number };
 
-export async function golfRpc<T>(fn: string, args: Record<string, unknown> = {}, revalidate?: number): Promise<T> {
+/** Every call says which group it is for; the database shows that group's rows only (docs/golfbuddy-groups.sql). */
+export async function golfRpc<T>(fn: string, args: Record<string, unknown> = {}, revalidate?: number, forGroup?: string): Promise<T> {
+  const group = forGroup ?? (await currentGroup());
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: "POST",
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", ...(group && { "x-golf-group": group }) },
     body: JSON.stringify(args),
     ...(revalidate === undefined ? { cache: "no-store" as const } : { next: { revalidate } }),
   });
@@ -107,6 +113,7 @@ export type GolfSettings = {
     points: { enabled: boolean; rules: PointsRulesSetting };
     wolf: { enabled: boolean; rules: WolfRulesSetting };
   };
+  group?: { slug: string; name: string }; // missing = no group is open on this device
 };
 export const DEFAULT_SETTINGS: GolfSettings = {
   betPerPoint: 0,
@@ -129,6 +136,7 @@ export function normalizeSettings(s: Partial<GolfSettings> | null | undefined): 
     betPerPoint: Number(s.betPerPoint ?? 0),
     defaultGame: s.defaultGame === "wolf" ? "wolf" : "points",
     pinRequired: Boolean(s.pinRequired),
+    group: s.group ?? undefined,
     games: {
       points: { enabled: s.games?.points?.enabled ?? true, rules: { ...d.points.rules, ...s.games?.points?.rules } },
       wolf: { enabled: s.games?.wolf?.enabled ?? true, rules: { ...d.wolf.rules, ...s.games?.wolf?.rules } },
@@ -137,7 +145,7 @@ export function normalizeSettings(s: Partial<GolfSettings> | null | undefined): 
 }
 
 export async function getSettings(): Promise<GolfSettings> {
-  return normalizeSettings(await golfRead<Partial<GolfSettings> | null>("golf_settings", {}, null, 30));
+  return normalizeSettings(await golfRead<Partial<GolfSettings> | null>("golf_settings", {}, null, 0));
 }
 
 export const getRoster = (pin = "") => golfRead<string[]>("golf_roster", { p_pin: pin }, [], 60);

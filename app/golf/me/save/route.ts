@@ -25,6 +25,7 @@ export async function POST(request: Request) {
         newPin,
       },
     });
+    if (!result?.error) await golfRpc("golf_me_contact", { p_token: await getPlayerToken(), p_ok: form.get("contactOk") === "on" });
     if (result?.error === "signed_out") {
       clearSession(response);
       setMessage(response, url, "You were signed out. Sign in again.", true);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ChatBox from "../../chat/ChatBox";
+import { golfRpc } from "../../lib/api";
 import { cleanCode, getLiveCard } from "../../lib/livecard";
 import { getMe } from "../../lib/me";
 import LivePlayer from "../LivePlayer";
@@ -23,11 +24,12 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 export default async function LivePage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const clean = cleanCode(decodeURIComponent(code));
-  const me = await getMe();
+  // The chat is for the group that's playing; everyone else just listens.
+  const [me, mine] = await Promise.all([getMe(), golfRpc<boolean>("golf_broadcast_mine", { p_code: clean }).catch(() => false)]);
   return (
     <div className={styles.wrap}>
       <LivePlayer code={clean} />
-      {clean && (
+      {clean && mine && (
         <div className={styles.scorecard} style={{ marginTop: 20 }}>
           <ChatBox room={`live:${clean}`} title="Chat about this round" signedIn={Boolean(me)} back={`/golf/live/${clean}`} />
         </div>

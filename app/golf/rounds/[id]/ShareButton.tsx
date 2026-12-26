@@ -21,7 +21,7 @@ export default function ShareButton() {
   };
   return (
     <button type="button" className={`button ${styles.greenButton}`} onClick={share}>
-      {copied ? "Link copied" : "Share with the group"}
+      {copied ? "Link copied" : "Share this round"}
     </button>
   );
 }

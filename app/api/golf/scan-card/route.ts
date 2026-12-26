@@ -1,6 +1,7 @@
-// POST /api/golf/scan-card { pin, images: [{ mediaType, data }] } → { reading }
+// POST /api/golf/scan-card { pin, group, images: [{ mediaType, data }] } → { reading }
 // Control panel only: the admin PIN is checked before the AI is called.
 import { golfRpc } from "../../../golf/lib/api";
+import { NO_GROUP } from "../../../golf/lib/group";
 import { CardError, readScorecard } from "../../../lib/golf/card-reader";
 
 export const runtime = "nodejs";
@@ -11,7 +12,7 @@ const MAX_IMAGES = 4;
 const MAX_BASE64 = 3_000_000; // per photo; the page shrinks photos well below this
 
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as { pin?: unknown; images?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { pin?: unknown; group?: unknown; images?: unknown };
   const pin = String(body.pin ?? "");
   const images = (Array.isArray(body.images) ? body.images : []) as { mediaType?: string; data?: string }[];
   if (!images.length || images.length > MAX_IMAGES) return Response.json({ error: `Add 1 to ${MAX_IMAGES} photos of the card.` }, { status: 400 });
@@ -20,8 +21,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    const check = await golfRpc<{ role?: string; error?: string }>("golf_check_pin", { p_pin: pin });
-    if (check?.role !== "admin") return Response.json({ error: check?.error || "Wrong admin PIN.", pin: true }, { status: 403 });
+    const check = await golfRpc<{ ok?: boolean; error?: string }>("golf_claim_scan", { p_pin: pin }, undefined, String(body.group ?? "") || NO_GROUP);
+    if (!check?.ok) return Response.json({ error: check?.error || "Wrong admin PIN.", pin: true }, { status: 403 });
   } catch {
     return Response.json({ error: "Could not check the PIN. Try again in a minute." }, { status: 502 });
   }
