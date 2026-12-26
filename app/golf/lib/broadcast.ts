@@ -1,6 +1,6 @@
 // Broadcast mode, shared by the scorekeeper's phone, the listening phones and the announcer route.
 // Client-safe: no secrets here.
-import { golfRpc } from "./api";
+import { golfRpc, golfStart } from "./api";
 import type { Commentary } from "./commentary";
 import { settleWolf, money } from "./settle";
 import { scoreHole, sides, totals, type HoleInput, type WolfRules } from "./wolf";
@@ -64,7 +64,7 @@ export const audioHref = (code: string, eventId: number, line: number) => `/api/
 export const liveHref = (code: string) => `/golf/live/${encodeURIComponent(code.toUpperCase())}`;
 
 export async function startBroadcast(pin: string, p: { title: string; format: "wolf" | "points"; course: string; players: string[]; musicUrl?: string }) {
-  const r = await golfRpc<{ code?: string; hostKey?: string; error?: string }>("golf_broadcast_start", { p_pin: pin, p });
+  const r = await golfStart<{ code?: string; hostKey?: string; error?: string }>("golf_broadcast_start", p, pin);
   if (!r?.code || !r.hostKey) throw new Error(r?.error || "Could not start the broadcast.");
   return { code: r.code, hostKey: r.hostKey };
 }

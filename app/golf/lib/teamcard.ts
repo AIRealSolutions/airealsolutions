@@ -1,7 +1,7 @@
 // Split scoring: each Dots team keeps its own side of the card on its own phone.
 // Both phones run the same sync: save my side of a hole when it changes, read the other side.
 // See docs/golfbuddy-team-cards.sql.
-import { golfRpc } from "./api";
+import { golfRpc, golfStart } from "./api";
 import type { Spot, SpotLog } from "./geo";
 import type { PointsRules, Team } from "./points";
 import type { ShotLog } from "./skill";
@@ -160,7 +160,7 @@ const check = <T extends Answer>(r: T | null): T => {
 };
 
 export const startTeamCard = async (pin: string, setup: TeamCardSetup) =>
-  check(await golfRpc<Answer & { code: string }>("golf_team_card_start", { p_pin: pin, p: setup })).code;
+  check(await golfStart<Answer & { code: string }>("golf_team_card_start", setup, pin)).code;
 export const getTeamCard = async (pin: string, code: string) =>
   check(await golfRpc<Answer & TeamCard>("golf_team_card_get", { p_pin: pin, p_code: code })) as TeamCard;
 export const saveTeamHole = async (pin: string, code: string, team: Team, hole: number, entry: Side) =>

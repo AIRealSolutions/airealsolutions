@@ -34,6 +34,17 @@ export async function getMe(): Promise<Me | null> {
   }
 }
 
+/** Is a player signed in? If the database can't be reached, trust the cookie: posting checks it again. */
+export async function signedIn() {
+  const token = await getPlayerToken();
+  if (!token) return false;
+  try {
+    return !(await golfRpc<{ error?: string } | null>("golf_me", { p_token: token }))?.error;
+  } catch {
+    return true;
+  }
+}
+
 /** One-time message for the /golf/me page ("Saved.", or an error), read and shown once. */
 export async function getMeMessage() {
   const raw = (await cookies()).get(ME_MESSAGE_COOKIE)?.value ?? "";
@@ -48,7 +59,7 @@ export async function getMeMessage() {
 const base = (url: URL) => ({ httpOnly: true, secure: url.protocol === "https:", sameSite: "lax" as const, path: "/golf" });
 
 /** Where to go after signing in: only a page inside Golf Buddy, otherwise the profile page. */
-export const nextPage = (v: unknown) => (typeof v === "string" && /^\/golf\/(chat|live\/[A-Z0-9]{6})$/.test(v) ? v : "");
+export const nextPage = (v: unknown) => (typeof v === "string" && /^\/golf\/(chat|points|wolf|live\/[A-Z0-9]{6})$/.test(v) ? v : "");
 
 export function setMessage(res: NextResponse, url: URL, text: string, error = false) {
   res.cookies.set(ME_MESSAGE_COOKIE, JSON.stringify({ text, error }), { ...base(url), maxAge: 20 });
