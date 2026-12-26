@@ -24,7 +24,7 @@ export default async function GolfHome() {
           Keep score on your phone. <span>Settle it on the leaderboard.</span>
         </h1>
         <p className={styles.lead}>
-          Anyone in the group can keep the card. Enter scores hole by hole, leave a comment on the shot everyone
+          Any player in the group can sign in and keep the card. Enter scores hole by hole, leave a comment on the shot everyone
           will be talking about, then share the round with the group.
         </p>
       </section>

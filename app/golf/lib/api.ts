@@ -192,9 +192,16 @@ export const playerHref = (name: string) => `/golf/players/${encodeURIComponent(
 
 export const PIN_STORAGE_KEY = "golfbuddy.pin.v1";
 
+/** Post a round, split the scoring or go live: goes through /golf/start, which adds the player's sign-in. */
+export async function golfStart<T>(fn: "golf_submit_round" | "golf_team_card_start" | "golf_broadcast_start", p: object, pin?: string): Promise<T> {
+  const res = await fetch("/golf/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fn, p, pin }) });
+  if (!res.ok) throw new Error("Golf Buddy is not available right now. Try again in a minute.");
+  return res.json() as Promise<T>;
+}
+
 /** Posts a round. Returns the new round id, or throws (error.pin = true for a PIN problem). */
 export async function submitRound(payload: Record<string, unknown>): Promise<string> {
-  const result = await golfRpc<string | { id?: string; error?: string; pin?: boolean }>("golf_submit_round", { p: payload });
+  const result = await golfStart<string | { id?: string; error?: string; pin?: boolean }>("golf_submit_round", payload);
   if (typeof result === "string") return result; // older server version
   if (result?.id) return result.id;
   const error = new Error(result?.error || "Could not post the round.") as Error & { pin?: boolean };

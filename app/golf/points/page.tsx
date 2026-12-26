@@ -1,5 +1,7 @@
 import { getPlayerStats, getRoster, getSettings, golfRead, type Course } from "../lib/api";
+import { signedIn } from "../lib/me";
 import { getPin } from "../lib/pin";
+import SignInFirst from "../SignInFirst";
 import PointsScorecard from "./PointsScorecard";
 import styles from "../golf.module.css";
 
@@ -9,6 +11,7 @@ export const metadata = {
 };
 
 export default async function PointsPage() {
+  if (!(await signedIn())) return <SignInFirst next="/golf/points" />;
   const pin = await getPin();
   const [courses, settings, roster, stats] = await Promise.all([
     golfRead<Course[]>("golf_courses", { p_pin: pin }, [], 60),
