@@ -5,7 +5,7 @@ import { formatDate, golfRpc, normalizeSettings, playerHref, type GolfSettings, 
 import CourseMaps from "./CourseMaps";
 import ScanCard from "./ScanCard";
 import PhotoPicker from "../me/PhotoPicker";
-import InviteLink from "../InviteLink";
+import GroupSetup from "./GroupSetup";
 import styles from "../golf.module.css";
 
 type Player = {
@@ -35,7 +35,7 @@ type AdminData = {
   loginCode?: string; // only right after "Create sign-in code"
   loginCodeFor?: string;
 };
-type Tab = "settings" | "players" | "course" | "maps" | "rounds" | "pins";
+type Tab = "setup" | "settings" | "players" | "course" | "maps" | "rounds" | "pins";
 type PlayerForm = {
   id?: number;
   name: string;
@@ -106,11 +106,11 @@ function PlayerPhoto({ pin, id, name }: { pin: string; id: number; name: string 
   );
 }
 
-export default function AdminPanel() {
+export default function AdminPanel({ start = "settings" }: { start?: Tab }) {
   const [pin, setPin] = useState("");
   const [pinInput, setPinInput] = useState("");
   const [data, setData] = useState<AdminData | null>(null);
-  const [tab, setTab] = useState<Tab>("settings");
+  const [tab, setTab] = useState<Tab>(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -260,12 +260,13 @@ export default function AdminPanel() {
   };
 
   const tabs: [Tab, string][] = [
+    ["setup", "Setup"],
     ["settings", "Bets & games"],
     ["players", `Players (${data.players.length})`],
     ["course", "Add a course"],
     ["maps", "Course maps"],
     ["rounds", "Rounds"],
-    ["pins", "Group & PINs"],
+    ["pins", "PINs"],
   ];
 
   return (
@@ -643,13 +644,8 @@ export default function AdminPanel() {
         </section>
       )}
 
-      {tab === "pins" && settings?.group && (
-        <GroupBox
-          key={settings.group.name}
-          group={settings.group}
-          pin={pin}
-          onRenamed={() => call("get", {}, pin, "Group name saved.")}
-        />
+      {tab === "setup" && settings.group && (
+        <GroupSetup group={settings.group} pin={pin} onSaved={() => call("get", {}, pin, "Saved. Your players see it now.")} />
       )}
       {tab === "pins" && (
         <section className={styles.card} style={{ maxWidth: 640 }}>
@@ -692,39 +688,6 @@ export default function AdminPanel() {
         </section>
       )}
     </div>
-  );
-}
-
-/** The group's name and the link that opens it on a player's phone. */
-function GroupBox({ group, pin, onRenamed }: { group: { slug: string; name: string }; pin: string; onRenamed: () => Promise<unknown> }) {
-  const [name, setName] = useState(group.name);
-  const [error, setError] = useState("");
-  return (
-    <section className={styles.card} style={{ maxWidth: 640 }}>
-      <h2>Your group</h2>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setError("");
-          const r = await golfRpc<{ error?: string }>("golf_group_rename", { p_pin: pin, p_name: name }).catch((x: Error) => ({ error: x.message }));
-          if (r.error) setError(r.error);
-          else await onRenamed();
-        }}
-      >
-        <label className={styles.field}>
-          <span>Group name</span>
-          <input className={styles.input} value={name} minLength={2} maxLength={60} required onChange={(e) => setName(e.target.value)} />
-        </label>
-        {error && <p className={styles.error}>{error}</p>}
-        <button type="submit" className={`button ${styles.greenButton}`} disabled={name.trim() === group.name}>
-          Save name
-        </button>
-      </form>
-      <p className={styles.muted} style={{ marginTop: 20 }}>
-        Text this link to your players. It opens the group on their phone.
-      </p>
-      <InviteLink slug={group.slug} name={group.name} />
-    </section>
   );
 }
 
