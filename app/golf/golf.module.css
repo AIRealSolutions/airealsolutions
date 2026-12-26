@@ -1,7 +1,20 @@
 .golf {
-  --green: #166534;
-  --green-soft: #ecfdf3;
-  --gold: #b45309;
+  --green: #0b5d3b;
+  --green-deep: #06452b;
+  --green-soft: #e9f2ea;
+  --gold: #85610c;
+  --gold-bright: #f3cf4d;
+  --red: #b3141d;
+  --serif: var(--golf-serif), Georgia, "Times New Roman", serif;
+  --bg: #f7f5ea;
+  --ink: #17211b;
+  --muted: #55604f;
+  --line: #d8d6c3;
+  --brand: var(--green);
+  --accent: var(--gold);
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
   padding-bottom: 60px;
 }
 
@@ -821,7 +834,7 @@ a.bannerCard:hover {
   color: var(--muted);
 }
 .scoreTop .scoreGood {
-  color: var(--gold);
+  color: var(--red);
   font-weight: 800;
 }
 .scoreTop .stepper {
@@ -916,4 +929,174 @@ a.bannerCard:hover {
     align-items: flex-start;
     gap: 14px;
   }
+}
+
+/* Tournament look: green header, cream page, serif headings, white scoreboards */
+.golf :global(.site-header) {
+  max-width: none;
+  padding: 14px max(28px, calc(50% - 562px));
+  margin-bottom: 24px;
+  background: var(--green);
+  border-bottom: 4px solid var(--gold-bright);
+  color: #fff;
+}
+.golf :global(.brand-mark) {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border-color: var(--gold-bright);
+}
+.golf :global(.brand-mark) img {
+  width: 42px;
+  height: 42px;
+}
+.golf .nav {
+  color: #fff;
+}
+.golf .nav a:hover {
+  color: var(--gold-bright);
+}
+.golf .nav :global(.nav-cta),
+.golf .nav :global(.nav-cta):hover {
+  background: var(--gold-bright);
+  border-color: var(--gold-bright);
+  border-radius: 6px;
+  color: var(--green-deep);
+  font-weight: 700;
+}
+@media (max-width: 620px) {
+  .golf :global(.site-header) {
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    gap: 12px;
+  }
+}
+.golf h1,
+.golf h2,
+.golf h3 {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.golf h1,
+.golf h2 {
+  color: var(--green-deep);
+}
+.golf .hero h1 {
+  font-size: clamp(2rem, 5vw, 3.6rem);
+}
+.golf .hero h1 span {
+  font-weight: 400;
+}
+.golf :global(.button) {
+  border-radius: 6px;
+}
+.golf .card,
+.golf .bannerCard,
+.golf .statLeaders > div {
+  border-radius: 8px;
+}
+.golf .card {
+  border-top: 4px solid var(--green);
+}
+.golf .chip,
+.golf .iconButton,
+.golf .stepper button,
+.golf .input,
+.golf .textarea,
+.golf .select {
+  border-radius: 6px;
+}
+.golf .teamScore > div {
+  border-radius: 6px;
+}
+.golf .teamScore strong,
+.golf .stepper output {
+  font-family: var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.golf .teamBlack {
+  background: #17211b;
+}
+.golf .table thead th {
+  background: var(--green);
+  color: #fff;
+  border-bottom: 0;
+}
+.golf .winnerRow td {
+  background: #fdf6d3;
+}
+
+/* Hole-by-hole board on a finished round */
+.board {
+  background: #fff;
+  border: 6px solid var(--green);
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
+.boardTitle {
+  margin: 0;
+  padding: 10px;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.35rem;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--green-deep);
+}
+.board table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.board th,
+.board td {
+  min-width: 34px;
+  height: 40px;
+  padding: 4px 6px;
+  border: 1px solid #a9b3a8;
+  font-weight: 700;
+}
+.board tbody td {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.board tr > th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 96px;
+  max-width: 150px;
+  overflow-wrap: break-word;
+  background: #fff;
+  text-align: left;
+  padding-left: 10px;
+  text-transform: uppercase;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+}
+.board thead tr:first-child th {
+  background: var(--green);
+  color: #fff;
+}
+.board .boardPar th:first-child,
+.boardPar td {
+  background: var(--green-soft);
+}
+.board .boardSum {
+  background: #fdf6d3;
+}
+.board thead tr:first-child .boardSum {
+  background: var(--green-deep);
+}
+.board .boardUnder {
+  color: var(--red);
+}
+.board .boardOver {
+  color: var(--green);
 }

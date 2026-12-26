@@ -1,9 +1,19 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import CompanyBanner from "./CompanyBanner";
 import PinGate from "./PinGate";
 import { getSettings } from "./lib/api";
 import { checkPin, getPin, getPinError } from "./lib/pin";
 import styles from "./golf.module.css";
+
+const serif = localFont({
+  src: [
+    { path: "../../assets/fonts/libre-caslon-text-latin-400-normal.woff2", weight: "400" },
+    { path: "../../assets/fonts/libre-caslon-text-latin-700-normal.woff2", weight: "700" },
+  ],
+  variable: "--golf-serif",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: { default: "Golf Buddy", template: "%s | Golf Buddy" },
@@ -22,7 +32,7 @@ export default async function GolfLayout({ children }: Readonly<{ children: Reac
     gateError = (await getPinError()) || (pin ? result.error ?? "" : "");
   }
   return (
-    <main className={styles.golf}>
+    <main className={`${styles.golf} ${serif.variable}`}>
       <header className="site-header">
         <a className="brand" href="/" aria-label="AI Real Solutions home">
           <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span>
