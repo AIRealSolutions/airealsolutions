@@ -202,6 +202,11 @@ export default function AdminPanel() {
               {busy ? "Checking…" : "Open control panel"}
             </button>
           </form>
+          <p style={{ margin: "18px 0 0" }}>
+            <a className={styles.textButton} href="/golf-recover">
+              Forgot the admin PIN?
+            </a>
+          </p>
         </section>
       </div>
     );

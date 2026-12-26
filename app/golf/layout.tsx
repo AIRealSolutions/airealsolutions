@@ -1,19 +1,10 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
 import CompanyBanner from "./CompanyBanner";
 import PinGate from "./PinGate";
+import { serif } from "./font";
 import { getSettings } from "./lib/api";
 import { checkPin, getPin, getPinError } from "./lib/pin";
 import styles from "./golf.module.css";
-
-const serif = localFont({
-  src: [
-    { path: "../../assets/fonts/libre-caslon-text-latin-400-normal.woff2", weight: "400" },
-    { path: "../../assets/fonts/libre-caslon-text-latin-700-normal.woff2", weight: "700" },
-  ],
-  variable: "--golf-serif",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: { default: "Golf Buddy", template: "%s | Golf Buddy" },

@@ -66,6 +66,11 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
                 Sign in
               </button>
             </form>
+            <p style={{ margin: "18px 0 0" }}>
+              <a className={styles.textButton} href="/golf-recover">
+                Forgot your PIN?
+              </a>
+            </p>
           </section>
         </div>
       </div>
@@ -83,6 +88,9 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           {notice}
           <PhotoPicker initial={photo?.replace(/\s/g, "") ?? null} name={me.name} />
           {!me.hasPin && <p className={styles.waiting}>Choose your own PIN (4 to 8 digits) so you can sign in next time.</p>}
+          {me.hasPin && !me.email && (
+            <p className={styles.waiting}>Add your email below. If you ever forget your PIN, we&apos;ll email you a link to get back in.</p>
+          )}
           <form method="post" action="/golf/me/save">
             <label className={styles.field}>
               <span>Name</span>
@@ -103,7 +111,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
               </select>
             </label>
             <label className={styles.field}>
-              <span>Email (only the organizer sees it)</span>
+              <span>Email (only the organizer sees it; also resets a forgotten PIN)</span>
               <input className={styles.input} name="email" type="email" defaultValue={me.email ?? ""} maxLength={120} autoComplete="email" />
             </label>
             <label className={styles.field}>
