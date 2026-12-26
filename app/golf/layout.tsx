@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import CompanyBanner from "./CompanyBanner";
 import PinGate from "./PinGate";
+import Shell from "./Shell";
 import { serif } from "./font";
 import { getSettings } from "./lib/api";
 import { checkPin, getPin, getPinError } from "./lib/pin";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function GolfLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  // Whole site behind the group PIN (the admin PIN works too) once a group PIN is set.
+  // Every page but the front one (/golf) is behind the group PIN (the admin PIN works too) once a group PIN is set.
   const settings = await getSettings();
   let unlocked = true;
   let gateError = "";
@@ -24,26 +25,9 @@ export default async function GolfLayout({ children }: Readonly<{ children: Reac
   }
   return (
     <main className={`${styles.golf} ${serif.variable}`}>
-      <header className="site-header">
-        <a className="brand" href="/" aria-label="AI Real Solutions home">
-          <span className="brand-mark"><img src="/brand/lightbulb-ai.svg" alt="AI" width="64" height="64" /></span>
-          <span>Real Solutions</span>
-        </a>
-        <nav aria-label="Golf Buddy navigation" className={styles.nav}>
-          <a href="/golf">Golf Buddy</a>
-          <a href="/golf/leaderboard">Leaderboard</a>
-          <a href="/golf/players">Players</a>
-          <a href="/golf/stats">Stats</a>
-          <a href="/golf/chat">Chat</a>
-          <a href="/golf/me">Me</a>
-          <a className="nav-cta" href="/golf#games" aria-label="Start a round">
-            <span className={styles.longLabel}>Start a round</span>
-            <span className={styles.shortLabel}>Play</span>
-          </a>
-        </nav>
-      </header>
-      <CompanyBanner />
-      {unlocked ? children : <PinGate error={gateError} />}
+      <Shell gate={unlocked ? null : <PinGate error={gateError} />} banner={<CompanyBanner />}>
+        {children}
+      </Shell>
     </main>
   );
 }

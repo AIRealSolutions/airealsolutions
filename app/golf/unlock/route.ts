@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const pin = String(form.get("pin") ?? "").replace(/\D/g, "").slice(0, 8);
 
   // Go back to the golf page the visitor was on (same site only).
-  let back = "/golf";
+  let back = "/golf/home";
   const referer = request.headers.get("referer");
   if (referer) {
     try {
