@@ -5,6 +5,7 @@
 import { FACTORY_MANAGER } from "./onboarding/catalog-data";
 import { PERSONAL, SPECIALIZED, startPath } from "./onboarding/industries";
 import { AGENT_PRODUCTS, SOFTWARE_PRODUCTS, type ProductDef } from "./products/catalog";
+import { getVideo } from "./products/videos";
 import { abs, SITE } from "./seo";
 
 const usd = (cents: number) => `$${Math.round(cents / 100)}/mo`;
@@ -14,6 +15,7 @@ const PAGES: [string, string, string][] = [
   ["Home", "/", "Overview of AI Real Solutions, its AI agents and products"],
   ["Services", "/services", "Business automation, app development, civic tech, marketing, PR, procurement and AI consulting"],
   ["Products", "/products", "Every software product and specialty AI agent"],
+  ["Product videos", "/videos", "A short overview video of every product and agent, with chapters and text"],
   ["Meet the AI agents", "/start", "Pick a specialist agent and start a free build"],
   ["Industry onboarding", "/onboarding", "How onboarding works: scheduling, CRM, marketing, social, accounting and a customer portal"],
   ["Build your software", "/build", "Turn an idea into a build-ready brief"],
@@ -78,6 +80,7 @@ export function llmsTxt() {
 }
 
 function productSection(p: ProductDef) {
+  const video = getVideo(p.slug);
   return [
     `### ${p.name}`,
     "",
@@ -85,6 +88,7 @@ function productSection(p: ProductDef) {
     `Category: ${p.category}${p.status ? ` (${p.status})` : ""}`,
     ...(p.price ? [`Price: ${p.price}, free preview before billing`] : []),
     ...(p.liveUrl ? [`Get started: ${abs(p.liveUrl)}`] : []),
+    ...(video ? [`Video: ${abs(video.path)}`] : []),
     `Built for: ${p.audience.join(", ")}`,
     "",
     p.intro,
