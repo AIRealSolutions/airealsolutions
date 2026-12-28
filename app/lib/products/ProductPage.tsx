@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./product-page.css";
 import DemoForm from "./DemoForm";
 import { AGENT_PRODUCTS, getProduct, SOFTWARE_PRODUCTS, type ProductDef } from "./catalog";
+import { getVideo } from "./videos";
 import { abs, breadcrumbJsonLd, ldJson, LLM_LINKS, ORG_ID, SITE } from "../seo";
 
 export function productMetadata(slug: string): Metadata {
@@ -27,6 +28,7 @@ const priceNumber = (price?: string) => {
 
 function jsonLd(p: ProductDef) {
   const price = priceNumber(p.price);
+  const video = getVideo(p.slug);
   return [
     {
       "@context": "https://schema.org",
@@ -44,6 +46,7 @@ function jsonLd(p: ProductDef) {
       publisher: { "@id": ORG_ID },
       audience: p.audience.map((a) => ({ "@type": "BusinessAudience", audienceType: a })),
       ...(p.liveUrl?.startsWith("http") ? { sameAs: p.liveUrl } : {}),
+      ...(video ? { subjectOf: { "@id": `${abs(video.path)}#video` } } : {}),
       ...(price
         ? { offers: { "@type": "AggregateOffer", lowPrice: price, priceCurrency: "USD", description: `${p.price}, billed monthly`, url: abs(p.liveUrl ?? `/${p.slug}`), availability: "https://schema.org/InStock" } }
         : {}),
@@ -54,6 +57,7 @@ function jsonLd(p: ProductDef) {
 
 export default function ProductPage({ slug }: { slug: string }) {
   const p = getProduct(slug);
+  const video = getVideo(slug);
   const external = p.liveUrl?.startsWith("http");
   const groups = [
     { title: "AI agents", items: AGENT_PRODUCTS.filter((x) => x.slug !== p.slug) },
@@ -93,6 +97,17 @@ export default function ProductPage({ slug }: { slug: string }) {
           <a className="button button-light" href="#demo">Book a demo</a>
         </aside>
       </section>
+
+      {video && (
+        <section className="section pp-section" id="video">
+          <div className="section-heading">
+            <p className="eyebrow">Watch the video</p>
+            <h2>{p.agentName ?? p.name} in under a minute.</h2>
+          </div>
+          <video className="pp-video" src={video.src} poster={video.poster} width={1280} height={720} controls playsInline preload="none" aria-label={video.title} />
+          <a className="text-link" href={video.path}>Watch with chapters →</a>
+        </section>
+      )}
 
       <section className="section pp-section">
         <div className="section-heading">

@@ -2,7 +2,8 @@
 // Each slug has a matching folder under app/ (e.g. app/paradesoftware/page.tsx).
 // The same names and blurbs are used for the Google Business Profile
 // "Products" and "Services" listings (see docs/google-business-products.md).
-// Product images (public/products/<slug>.jpg) come from scripts/product-images.mts.
+// Product images (public/products/<slug>.jpg) come from scripts/product-images.mts,
+// and product videos (public/videos/<slug>.mp4) from scripts/product-videos.mts.
 
 import { agentPortrait } from "../onboarding/AgentFace";
 import { SPECIALIZED, startPath } from "../onboarding/industries";

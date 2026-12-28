@@ -1,7 +1,11 @@
 import type { MetadataRoute } from "next";
 import { PRODUCTS } from "./lib/products/catalog";
 import { INDUSTRIES, startPath } from "./lib/onboarding/industries";
+import { VIDEOS } from "./lib/products/videos";
 import { abs } from "./lib/seo";
+
+/** Next writes video fields into the XML as they are, so "&" has to be escaped here. */
+const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 type Entry = [path: string, priority: number, changeFrequency: "daily" | "weekly" | "monthly"];
 
@@ -11,6 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const entries: Entry[] = [
     ["/", 1, "weekly"],
     ["/products", 0.9, "weekly"],
+    ["/videos", 0.8, "weekly"],
     ["/services", 0.9, "monthly"],
     ["/start", 0.9, "weekly"],
     ...PRODUCTS.map((p): Entry => [`/${p.slug}`, 0.85, "monthly"]),
@@ -26,5 +31,22 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ["/golf/new", 0.6, "monthly"],
     ["/golf/matches", 0.3, "daily"],
   ];
-  return entries.map(([path, priority, changeFrequency]) => ({ url: abs(path), lastModified, changeFrequency, priority }));
+  return [
+    ...entries.map(([path, priority, changeFrequency]) => ({ url: abs(path), lastModified, changeFrequency, priority })),
+    // Video sitemap entries: one watch page per product video.
+    ...VIDEOS.map((v) => ({
+      url: abs(v.path),
+      lastModified: v.uploaded,
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+      videos: [{
+        title: xml(v.title),
+        description: xml(v.description),
+        thumbnail_loc: abs(v.poster),
+        content_loc: abs(v.src),
+        duration: Math.round(v.seconds),
+        publication_date: v.uploaded,
+      }],
+    })),
+  ];
 }
