@@ -1,4 +1,4 @@
-// The Content Studio's voice. GET says whether it is set up; POST { text, voice } returns that line as an MP3.
+// The Content Studio's voice. GET says whether it works (and why not); POST { text, voice } returns that line as an MP3.
 import { errorResponse, HttpError, readJson } from "../../../../lib/integrations/server";
 import { asUser, requireOffice, WORK } from "../../../../lib/office/server";
 import { checkBudget } from "../../../../lib/office/agent-log";
@@ -6,10 +6,16 @@ import { checkBudget } from "../../../../lib/office/agent-log";
 export const maxDuration = 60;
 const VOICES = ["ash", "coral", "onyx", "sage", "nova", "verse"];
 
+const base = () => (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
+const BAD_KEY = "OpenAI doesn't accept the key saved in Vercel (OPENAI_API_KEY). Create a new one at platform.openai.com, replace it in Vercel, and redeploy.";
+
 export async function GET(request: Request) {
   try {
     await requireOffice(request, WORK);
-    return Response.json({ configured: Boolean(process.env.OPENAI_API_KEY) });
+    if (!process.env.OPENAI_API_KEY) return Response.json({ configured: false, problem: "Add OPENAI_API_KEY in Vercel to turn on the voice." });
+    // Only a clear "bad key" turns the voice off: a restricted key may not list models but can still speak.
+    const r = await fetch(`${base()}/models`, { headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null);
+    return Response.json(r?.status === 401 ? { configured: false, problem: BAD_KEY } : { configured: true });
   } catch (e) {
     return errorResponse(e);
   }
@@ -25,8 +31,7 @@ export async function POST(request: Request) {
     if (!voice || !VOICES.includes(voice)) throw new HttpError(400, "Pick a voice.");
     if (!process.env.OPENAI_API_KEY) throw new HttpError(503, "The voice is not set up on the server (OPENAI_API_KEY). Choose No voice to make the video with captions and music.");
     await checkBudget(asUser(user));
-    const base = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-    const r = await fetch(`${base}/audio/speech`, {
+    const r = await fetch(`${base()}/audio/speech`, {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -37,6 +42,7 @@ export async function POST(request: Request) {
     });
     if (!r.ok) {
       console.error("studio voice: OpenAI speech failed", r.status, (await r.text().catch(() => "")).slice(0, 300));
+      if (r.status === 401) throw new HttpError(503, BAD_KEY);
       throw new HttpError(r.status === 429 ? 429 : 502, r.status === 429 ? "The voice service is busy or out of credit. Try again in a minute." : "The voice service could not record this line.");
     }
     return new Response(await r.arrayBuffer(), { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });

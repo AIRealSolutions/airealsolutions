@@ -83,6 +83,6 @@ export async function produce(id: string, settings: Settings & { music?: string 
     const out = await render(p, canvas, (progress) => onStep({ label: "Making the video", progress }), signal);
     check();
     onStep({ label: "Saving to the Library" });
-    return { asset: await saveVideo(piece, out, spec), out };
+    return { asset: await saveVideo(piece, out, spec), out, voiceProblem: p.voiceProblem };
   } finally { p.close(); }
 }

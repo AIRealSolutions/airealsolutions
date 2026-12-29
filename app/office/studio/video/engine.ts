@@ -14,10 +14,21 @@ const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
 type Media = Awaited<ReturnType<typeof openClip>> | { image: ImageBitmap };
 type Seg = { scene: Scene | null; start: number; dur: number; media?: Media; captions: { text: string; from: number; to: number }[] };
-export type Prepared = { segs: Seg[]; total: number; audio: AudioBuffer | null; logo?: ImageBitmap; spec: ReelSpec; businessName: string; disclaimers: string; close: () => void };
+export type Prepared = { segs: Seg[]; total: number; audio: AudioBuffer | null; logo?: ImageBitmap; spec: ReelSpec; businessName: string; disclaimers: string; voiceProblem?: string; close: () => void };
 export type Source = { spec: ReelSpec; assets: Asset[]; kit: BrandKit | null; businessName: string };
 
 const stopIf = (signal?: AbortSignal) => { if (signal?.aborted) throw new DOMException("Stopped.", "AbortError"); };
+/** Fail with a reason instead of waiting forever, and give up at once when stopped. */
+function within<T>(work: Promise<T>, seconds: number, what: string, signal?: AbortSignal): Promise<T> {
+  return new Promise<T>((ok, bad) => {
+    const onStop = () => end(() => bad(new DOMException("Stopped.", "AbortError")));
+    const timer = setTimeout(() => end(() => bad(new Error(what))), seconds * 1000);
+    const end = (f: () => void) => { clearTimeout(timer); signal?.removeEventListener("abort", onStop); f(); };
+    if (signal?.aborted) return onStop();
+    signal?.addEventListener("abort", onStop);
+    work.then((v) => end(() => ok(v)), (e) => end(() => bad(e)));
+  });
+}
 export const wasStopped = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 
 // ---- voice ---------------------------------------------------------------------------------------
@@ -65,6 +76,16 @@ async function openClip(blob: Blob, w: number, h: number, name: string) {
   return { at, duration, blob, close: () => { void frames?.return(); input.dispose(); } };
 }
 
+/** Phone photos can be 12+ megapixels; shrink them once instead of on every frame. */
+async function photo(blob: Blob, max: number) {
+  const full = await createImageBitmap(blob), k = max / Math.max(full.width, full.height);
+  if (k >= 1) return full;
+  const small = await createImageBitmap(full, { resizeWidth: Math.round(full.width * k), resizeHeight: Math.round(full.height * k), resizeQuality: "high" }).catch(() => null);
+  if (!small) return full;
+  full.close();
+  return small;
+}
+
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const onScreen = (s: Scene) => [s.text, ...(s.items || [])].filter(Boolean).join(" ");
 const same = (a: string, b: string) => a.toLowerCase().replace(/\W+/g, "") === b.toLowerCase().replace(/\W+/g, "");
@@ -107,19 +128,32 @@ export async function prepare({ spec, assets, kit, businessName }: Source, onSte
     const media: (Media | undefined)[] = [];
     for (const a of used) {
       stopIf(signal);
-      if (a?.kind === "video") { const c = await openClip(await load(a), w, h, a.file_name); opened.push(c); media.push(c); }
-      else media.push(a ? { image: await createImageBitmap(await load(a)) } : undefined);
+      if (!a) { media.push(undefined); continue; }
+      onStep?.(`Loading ${a.file_name}`);
+      const blob = await within(load(a), 90, `${a.file_name} took too long to load. Check your connection, or use a smaller file.`, signal);
+      const stuck = `This browser got stuck opening ${a.file_name}. Try a different file for that scene.`;
+      if (a.kind === "video") { const c = await within(openClip(blob, w, h, a.file_name), 30, stuck, signal); opened.push(c); media.push(c); }
+      else media.push({ image: await within(photo(blob, Math.max(w, h) * 1.3), 30, stuck, signal) });
     }
 
     const voice = spec.voice || "";
+    let voiceProblem: string | undefined;
     const lines: (AudioBuffer | null)[] = scenes.map(() => null);
     if (voice) {
       const todo = scenes.map((s, i) => [i, s.sound ? "" : spoken(s.say)] as const).filter(([, t]) => t);
       let done = 0;
       const next = todo.values();
       await Promise.all([0, 1, 2].map(async () => {
-        for (const [i, text] of next) { stopIf(signal); onStep?.(`Recording the voice (${done + 1} of ${todo.length})`); lines[i] = await speak(text, voice); done++; }
+        for (const [i, text] of next) {
+          stopIf(signal);
+          if (voiceProblem) return;
+          onStep?.(`Recording the voice (${done + 1} of ${todo.length})`);
+          try { lines[i] = await speak(text, voice).catch(() => speak(text, voice)); done++; } // one retry for a hiccup
+          catch (e) { voiceProblem = e instanceof Error ? e.message : "The voice could not be recorded."; }
+        }
       }));
+      // A video that is only partly spoken is worse than one with captions and music, so it is all or nothing.
+      if (voiceProblem) lines.fill(null);
     }
     stopIf(signal);
 
@@ -177,9 +211,9 @@ export async function prepare({ spec, assets, kit, businessName }: Source, onSte
         const src = ctx.createBufferSource();
         src.buffer = s.buffer; src.connect(ctx.destination); src.start(s.at, 0, s.dur);
       }
-      audio = await ctx.startRendering();
+      audio = await within(ctx.startRendering(), 60, "The sound could not be mixed. Try again with music set to None.", signal);
     }
-    return { segs, total, audio, logo, spec, businessName, disclaimers: kit?.disclaimers || "", close };
+    return { segs, total, audio, logo, spec, businessName, disclaimers: kit?.disclaimers || "", voiceProblem, close };
   } catch (e) { close(); throw e; }
 }
 
@@ -345,8 +379,21 @@ export async function drawFrame(ctx: CanvasRenderingContext2D, p: Prepared, time
 
 export type Rendered = { video: Blob; cover: Blob | null; ext: "mp4" | "webm"; seconds: number };
 
-/** Encode the whole video. `canvas` is drawn on as it goes, so it doubles as the progress picture. */
+class Stalled extends Error {}
+const STALL = "The video encoder on this device stopped responding. Close other tabs and try again, or use Chrome or Edge on a computer.";
+
+/** Encode the whole video. If the device's own encoder hangs or fails, try once more with the browser's software one. */
 export async function render(p: Prepared, canvas: HTMLCanvasElement, onProgress: (x: number) => void, signal?: AbortSignal): Promise<Rendered> {
+  try { return await encode(p, canvas, onProgress, signal, "no-preference"); }
+  catch (e) {
+    if (wasStopped(e) || !(e instanceof Stalled || (e instanceof DOMException && /Encod|Operation/.test(e.name)))) throw e;
+    try { return await encode(p, canvas, onProgress, signal, "prefer-software"); }
+    catch (again) { throw wasStopped(again) ? again : new Error(STALL); }
+  }
+}
+
+/** `canvas` is drawn on as it goes, so it doubles as the progress picture. */
+async function encode(p: Prepared, canvas: HTMLCanvasElement, onProgress: (x: number) => void, signal: AbortSignal | undefined, hardwareAcceleration: "no-preference" | "prefer-software"): Promise<Rendered> {
   if (typeof VideoEncoder === "undefined") throw new Error("This browser can't make videos. Use an up-to-date Chrome, Edge or Safari.");
   const mb = await import("mediabunny");
   const [width, height] = SHAPES[p.spec.shape || "vertical"];
@@ -354,59 +401,68 @@ export async function render(p: Prepared, canvas: HTMLCanvasElement, onProgress:
   const ctx = canvas.getContext("2d")!;
   // The Library takes files up to 50 MB.
   const bitrate = Math.min(7_000_000, Math.floor((42 * 1024 * 1024 * 8) / p.total) - 128_000);
-  const mp4 = await mb.canEncodeVideo("avc", { width, height, bitrate });
+  const mp4 = await mb.canEncodeVideo("avc", { width, height, bitrate, hardwareAcceleration });
   const codec = mp4 ? "avc" : await mb.getFirstEncodableVideoCodec(["vp9", "vp8"], { width, height, bitrate });
   if (!codec) throw new Error("This browser can't make videos. Use an up-to-date Chrome, Edge or Safari.");
   if (mp4 && p.audio && !(await mb.canEncodeAudio("aac"))) (await import("@mediabunny/aac-encoder")).registerAacEncoder();
 
   const target = new mb.BufferTarget();
   const output = new mb.Output({ format: mp4 ? new mb.Mp4OutputFormat({ fastStart: "in-memory" }) : new mb.WebMOutputFormat(), target });
-  const video = new mb.CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2 });
+  const video = new mb.CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2, hardwareAcceleration });
   output.addVideoTrack(video, { frameRate: FPS });
   const audio = p.audio ? new mb.AudioBufferSource({ codec: mp4 ? "aac" : "opus", bitrate: 128_000 }) : null;
   if (audio) output.addAudioTrack(audio);
+  const step = <T,>(work: Promise<T>, seconds: number) => within(work, seconds, STALL, signal).catch((e) => { throw e instanceof Error && e.message === STALL ? new Stalled(STALL) : e; });
   try {
-    await output.start();
+    await step(output.start(), 20);
     let cover: Blob | null = null;
     const frames = Math.round(p.total * FPS), coverAt = Math.floor(Math.min(1.4, p.segs[0].dur * 0.7) * FPS);
     await Promise.all([
-      audio ? audio.add(p.audio!).then(() => audio.close()) : null,
+      audio ? step(audio.add(p.audio!), 120).then(() => audio.close()) : null,
       (async () => {
+        let rested = 0;
         for (let i = 0; i < frames; i++) {
           stopIf(signal);
           await drawFrame(ctx, p, i / FPS);
-          await video.add(i / FPS, 1 / FPS);
+          await step(video.add(i / FPS, 1 / FPS), 20);
           if (i === coverAt) cover = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.9));
-          if (i % 10 === 0) { onProgress(i / frames); await breathe(); }
+          if (performance.now() - rested > 50) { onProgress(i / frames); await breathe(); rested = performance.now(); }
         }
         video.close();
       })(),
     ]);
-    await output.finalize();
+    await step(output.finalize(), 60);
     onProgress(1);
     return { video: new Blob([target.buffer!], { type: mp4 ? "video/mp4" : "video/webm" }), cover, ext: mp4 ? "mp4" : "webm", seconds: p.total };
   } catch (e) {
-    await output.cancel().catch(() => undefined);
+    await Promise.race([output.cancel().catch(() => undefined), new Promise((ok) => setTimeout(ok, 2000))]);
     throw e;
   }
 }
 
-/** Let the page repaint and take clicks. Not a timer: those slow to a crawl in a background tab. */
-const breathe = () => new Promise<void>((ok) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); });
+/** Let the page repaint and take clicks. In a background tab nothing repaints and timers crawl, so only a message is used there. */
+const breathe = () => new Promise<void>((ok) => {
+  const c = new MessageChannel();
+  c.port1.onmessage = () => { c.port1.close(); ok(); };
+  const go = () => c.port2.postMessage(0);
+  if (document.hidden) return go();
+  requestAnimationFrame(go);
+  setTimeout(go, 250); // the tab may be hidden before that frame comes
+});
 
-/** Play the video on the canvas in real time, with its sound. Resolves at the end or when stopped. */
-export async function play(p: Prepared, canvas: HTMLCanvasElement, onProgress: (x: number) => void, signal: AbortSignal) {
+/** Play the video on the canvas in real time. Create `sound` in the click itself, and close it after: Safari blocks audio started later. */
+export async function play(p: Prepared, canvas: HTMLCanvasElement, sound: AudioContext, onProgress: (x: number) => void, signal: AbortSignal) {
   const [width, height] = SHAPES[p.spec.shape || "vertical"];
   canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext("2d")!, sound = new AudioContext();
-  try {
-    await sound.resume();
-    if (p.audio) { const src = sound.createBufferSource(); src.buffer = p.audio; src.connect(sound.destination); src.start(); }
-    const t0 = sound.currentTime;
-    for (let t = 0; t < p.total && !signal.aborted; t = sound.currentTime - t0) {
-      await drawFrame(ctx, p, t);
-      onProgress(t / p.total);
-      await new Promise((ok) => requestAnimationFrame(ok));
-    }
-  } finally { void sound.close(); }
+  const ctx = canvas.getContext("2d")!;
+  // Where the browser refuses to play sound, resume() never settles; show the pictures anyway.
+  await Promise.race([sound.resume(), new Promise((ok) => setTimeout(ok, 600))]);
+  const clock = sound.state === "running" ? () => sound.currentTime : () => performance.now() / 1000;
+  if (p.audio) { const src = sound.createBufferSource(); src.buffer = p.audio; src.connect(sound.destination); src.start(); }
+  const t0 = clock();
+  for (let t = 0; t < p.total && !signal.aborted; t = clock() - t0) {
+    await drawFrame(ctx, p, t);
+    onProgress(t / p.total);
+    await new Promise((ok) => requestAnimationFrame(ok));
+  }
 }

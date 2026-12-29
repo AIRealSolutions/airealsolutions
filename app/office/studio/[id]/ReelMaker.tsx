@@ -20,13 +20,14 @@ export default function ReelMaker({ content, assets, kit, businessName, saveDraf
   const [note, setNote] = useState("");
   const [dirty, setDirty] = useState(false);
   const [voiceReady, setVoiceReady] = useState<boolean | null>(null);
+  const [voiceProblem, setVoiceProblem] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null);
   const stop = useRef<AbortController | null>(null);
   useEffect(() => () => stop.current?.abort(), []);
   // The brand kit arrives a moment after the piece; use its colors unless this video has its own.
   const ownColors = Boolean(content.reel?.colors?.length);
   useEffect(() => { if (!ownColors && kit?.colors?.length) setSpec((s) => ({ ...s, colors: kit.colors })); }, [kit, ownColors]);
-  useEffect(() => { api<{ configured: boolean }>("/api/office/studio/voice").then((r) => { setVoiceReady(r.configured); if (!r.configured) setSpec((s) => ({ ...s, voice: "" })); }, () => undefined); }, []);
+  useEffect(() => { api<{ configured: boolean; problem?: string }>("/api/office/studio/voice").then((r) => { setVoiceReady(r.configured); setVoiceProblem(r.problem || ""); if (!r.configured) setSpec((s) => ({ ...s, voice: "" })); }, () => undefined); }, []);
 
   // Until a storyboard is saved or edited, the scenes follow the script.
   const { draft, reel } = content;
@@ -63,24 +64,37 @@ export default function ReelMaker({ content, assets, kit, businessName, saveDraf
     const blank = what === "make" && blankIn(spec);
     if (blank) return setError(`Fill in this blank first: ${blank}`);
     const control = new AbortController();
+    const sound = what === "preview" ? new AudioContext() : null;
+    void sound?.resume();
     stop.current = control;
     setBusy(what); setError(""); setNote(""); setProgress(0);
     try {
-      const p = await prepare({ spec, assets, kit, businessName }, setStep, control.signal);
+      let now = spec;
+      // Only a title so far (no script, nothing edited): plan real scenes instead of showing one screen.
+      if (!dirty && !content.reel?.scenes?.length && scenes.length < 2 && !scenes[0]?.asset_id) {
+        setStep("Planning the scenes with AI (about a minute)");
+        await saveDraft();
+        now = await aiStoryboard(content.id, spec, false);
+        setSpec(now);
+        await saveSpec(content.id, now).catch(() => setDirty(true));
+        if (control.signal.aborted) return;
+      }
+      const p = await prepare({ spec: now, assets, kit, businessName }, setStep, control.signal);
       try {
         setStep(what === "make" ? "Making the video" : "Playing");
-        if (what === "preview") await play(p, canvas.current!, setProgress, control.signal);
+        if (what === "preview") await play(p, canvas.current!, sound!, setProgress, control.signal);
         else {
           const out = await render(p, canvas.current!, setProgress, control.signal);
           setStep("Saving to the Library");
-          const a = await saveVideo(content, out, spec);
+          const a = await saveVideo(content, out, now);
           setDirty(false);
           await onSaved(`Saved ${a.file_name} (${Math.round(out.seconds)} seconds, ${(out.video.size / 1048576).toFixed(1)} MB) to the Library and attached it.${madeWith(out)}`);
           setNote("Done. The video is under Media above, ready to publish.");
         }
+        if (p.voiceProblem) setError(`${what === "make" ? "Made" : "Played"} without the voice. ${p.voiceProblem}`);
       } finally { p.close(); }
     } catch (e) { fail(e, "Could not make the video."); }
-    finally { setBusy(""); setStep(""); }
+    finally { if (sound && sound.state !== "closed") void sound.close(); setBusy(""); setStep(""); }
   }
   const locked = busy !== "";
 
@@ -93,8 +107,6 @@ export default function ReelMaker({ content, assets, kit, businessName, saveDraf
           <button type="button" className="button button-secondary" disabled={locked || !dirty} onClick={() => void keep()}>{busy === "save" ? "Saving…" : "Save storyboard"}</button>
         </div>
       </div>
-      {error && <div className={styles.alert} role="alert">{error}</div>}
-      {note && <div className={styles.note} role="status" style={{ marginBottom: 0 }}>{note}</div>}
       <div className={styles.reelLayout}>
         <fieldset className={styles.sceneForm} disabled={locked}>
           <div className={styles.formGrid}>
@@ -106,7 +118,7 @@ export default function ReelMaker({ content, assets, kit, businessName, saveDraf
             <label className={styles.field}>Look<select value={spec.look} onChange={(e) => set({ look: e.target.value as Look })}>{LOOKS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <label className={styles.field}>AI voice
               <select value={spec.voice || ""} disabled={voiceReady === false} onChange={(e) => set({ voice: e.target.value })}>{VOICES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-              {voiceReady === false && <small className={styles.muted}>Add OPENAI_API_KEY in Vercel to turn on the voice.</small>}
+              {voiceReady === false && <small className={styles.muted}>{voiceProblem}</small>}
             </label>
             <label className={styles.field}>Music
               <select value={spec.music || ""} onChange={(e) => set({ music: e.target.value })}>
@@ -165,6 +177,8 @@ export default function ReelMaker({ content, assets, kit, businessName, saveDraf
         <div className={styles.reelSide}>
           <div className={styles.reelStage} style={{ aspectRatio: `${w} / ${h}` }}><canvas ref={canvas} width={w} height={h} aria-label="Video preview" /></div>
           {(busy === "preview" || busy === "make") && <><progress value={progress} max={1} /><small className={styles.muted} role="status">{step}{busy === "make" && progress > 0 && progress < 1 ? ` ${Math.round(progress * 100)}%` : ""}</small></>}
+          {error && <div className={styles.alert} role="alert">{error}</div>}
+          {note && <div className={styles.note} role="status" style={{ marginBottom: 0 }}>{note}</div>}
           <div className={styles.rowActions} style={{ justifyContent: "center" }}>
             {busy === "preview" || busy === "make"
               ? <button type="button" className="button button-secondary" onClick={() => stop.current?.abort()}>Stop</button>
