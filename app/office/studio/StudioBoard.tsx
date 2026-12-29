@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "../office.module.css";
 import { BizTag, BusinessSelect, ErrorBox } from "../components";
 import { useBusinesses } from "../useBusinesses";
@@ -111,6 +111,7 @@ function Calendar({ items, businesses }: { items: Content[]; businesses: Busines
     for (const c of items) if (c.scheduled_at) { const d = dayOf(c.scheduled_at); m.set(d, [...(m.get(d) || []), c]); }
     return m;
   }, [items]);
+  const side = useRef<HTMLElement>(null);
   const undated = items.filter((c) => !c.scheduled_at && c.status !== "published");
   const label = new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   const move = (n: number) => { const d = new Date(`${month}-01T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); setMonth(d.toISOString().slice(0, 7)); };
@@ -129,7 +130,7 @@ function Calendar({ items, businesses }: { items: Content[]; businesses: Busines
           <h2 className={styles.sectionTitle} style={{ margin: 0 }}>{label}</h2>
           <div className={styles.headerActions}>
             <button className="button button-secondary" onClick={() => move(-1)} aria-label="Previous month">←</button>
-            <button className="button button-secondary" onClick={() => setMonth(today.slice(0, 7))}>Today</button>
+            <button className="button button-secondary" onClick={() => { setMonth(today.slice(0, 7)); side.current?.scrollIntoView({ behavior: "smooth", block: window.matchMedia("(max-width: 1000px)").matches ? "start" : "nearest" }); }}>Today</button>
             <button className="button button-secondary" onClick={() => move(1)} aria-label="Next month">→</button>
           </div>
         </div>
@@ -143,7 +144,10 @@ function Calendar({ items, businesses }: { items: Content[]; businesses: Busines
           ))}
         </div>
       </div>
-      <aside className={`${styles.card} ${styles.undated}`}>
+      <aside ref={side} className={`${styles.card} ${styles.undated}`}>
+        <h2>Today <small className={styles.muted}>({(byDay.get(today) || []).length})</small></h2>
+        {!byDay.get(today)?.length && <p className={styles.muted}>Nothing is planned for today.</p>}
+        <div className={styles.stack} style={{ gap: 6, marginBottom: 14 }}>{(byDay.get(today) || []).map(chip)}</div>
         <h2>No date yet <small className={styles.muted}>({undated.length})</small></h2>
         {undated.length === 0 && <p className={styles.muted}>Every piece has a date.</p>}
         <div className={styles.stack} style={{ gap: 6 }}>{undated.map(chip)}</div>

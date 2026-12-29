@@ -53,6 +53,7 @@ export default function ScheduleBoard() {
     try {
       const p = JSON.parse(localStorage.getItem(PREFS) || "{}");
       if (VIEWS.some((v) => v.view === p.view)) setView(p.view);
+      else if (window.matchMedia("(max-width: 700px)").matches) setView("day"); // a week is too narrow to read on a phone
       if (p.show) setShow({ ...ALL_KINDS, ...p.show });
     } catch { /* ignore */ }
   }, []);
@@ -168,6 +169,14 @@ export default function ScheduleBoard() {
   }, [load]);
 
   const go = useCallback((dir: 1 | -1) => setAnchor((a) => stepFor(view, a, dir)), [view]);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const [jump, setJump] = useState(0); // bumps so the grid scrolls back to now even when today is already open
+  const goToday = useCallback(() => {
+    setAnchor(officeToday());
+    setView("day");
+    setJump((n) => n + 1);
+    if (window.matchMedia("(max-width: 980px)").matches) toolbar.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
   const openDay = (day: string) => { setAnchor(day); setView("day"); };
   const newItem = useCallback((date: string, start = "09:00", end = "10:00") => {
     let kind: Kind = calNote ? "reminder" : "event";
@@ -183,7 +192,7 @@ export default function ScheduleBoard() {
       if (el.closest("input, textarea, select, [contenteditable=true]")) return;
       const v = VIEWS.find((x) => x.key === e.key);
       if (v) setView(v.view);
-      else if (e.key === "t") setAnchor(officeToday());
+      else if (e.key === "t") goToday();
       else if (e.key === "ArrowLeft" || e.key === "j") go(-1);
       else if (e.key === "ArrowRight" || e.key === "k") go(1);
       else if (e.key === "n" || e.key === "c") newItem(range.days.includes(today) ? today : range.days[0]);
@@ -192,7 +201,7 @@ export default function ScheduleBoard() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [draft, go, newItem, range, today]);
+  }, [draft, go, goToday, newItem, range, today]);
 
   const pullSteps = async () => {
     setPulling(true);
@@ -227,8 +236,8 @@ export default function ScheduleBoard() {
       {calNote && <div className={styles.note}>Google Calendar not shown: {calNote} <a className={styles.smallLink} href="/factory/connections">Connections →</a></div>}
       {progress && <ProgressCard progress={progress} onClose={() => setProgress(null)} />}
 
-      <div className={cal.toolbar}>
-        <button className={cal.navBtn} onClick={() => setAnchor(officeToday())} disabled={isThisPeriod && anchor === today} title="Today (T)">Today</button>
+      <div className={cal.toolbar} ref={toolbar}>
+        <button className={cal.navBtn} onClick={goToday} title="Show today (T)">Today</button>
         <button className={cal.navBtn} onClick={() => go(-1)} aria-label="Previous" title="Previous (←)">‹</button>
         <button className={cal.navBtn} onClick={() => go(1)} aria-label="Next" title="Next (→)">›</button>
         <h2>{titleFor(view, anchor, range.days)}</h2>
@@ -287,7 +296,7 @@ export default function ScheduleBoard() {
 
         <div>
           {(view === "day" || view === "week") && (
-            <TimeGrid days={range.days} items={visible} today={today} nowMin={nowMin} colorOf={colorOf} rangeKey={`${view}${range.start}`} loading={loading} onOpenDay={openDay} onCreate={newItem} onMove={moveItem} />
+            <TimeGrid days={range.days} items={visible} today={today} nowMin={nowMin} colorOf={colorOf} rangeKey={`${view}${range.start}${jump}`} loading={loading} onOpenDay={openDay} onCreate={newItem} onMove={moveItem} />
           )}
           {view === "month" && <MonthGrid days={range.days} month={anchor.slice(0, 7)} items={visible} today={today} colorOf={colorOf} onOpenDay={openDay} onCreate={newItem} onMove={moveItem} />}
           {view === "agenda" && <Agenda days={range.days} items={visible} today={today} colorOf={colorOf} byId={byId} onOpenDay={openDay} />}
@@ -450,13 +459,14 @@ function TimeGrid({ days, items, today, nowMin, colorOf, rangeKey, loading, onOp
   const [expanded, setExpanded] = useState(false);
   const scrolledFor = useRef("");
 
-  // Scroll to the first thing worth seeing once per range: earliest timed item, now, or 7am.
+  // Scroll to the first thing worth seeing once per range (or press of Today): earliest timed item, now, or 7am.
   useEffect(() => {
     if (loading || !scroller.current || scrolledFor.current === rangeKey) return;
     scrolledFor.current = rangeKey;
     let first = 7 * 60;
     for (const d of days) for (const it of items.get(d) || []) if (!it.allDay && it.start && it.kind !== "block") first = Math.min(first, toMin(it.start));
-    if (days.includes(today)) first = Math.min(first, Math.max(nowMin - 90, 0));
+    // Overnight, open on the day ahead rather than on empty hours.
+    if (days.includes(today) && nowMin >= 360) first = Math.min(first, Math.max(nowMin - 90, 0));
     scroller.current.scrollTop = Math.max(0, (first / 60) * HOUR - 12);
   }, [loading, rangeKey, days, items, today, nowMin]);
 

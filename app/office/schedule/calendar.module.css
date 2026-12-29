@@ -5,6 +5,7 @@
 /* toolbar */
 .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .toolbar h2{margin:0 6px 0 4px;font-size:1.35rem;letter-spacing:-.01em;min-width:12ch}
+@media(max-width:980px){.toolbar{scroll-margin-top:210px}}
 .navBtn{border:1px solid var(--line);background:var(--surface);border-radius:10px;height:36px;min-width:36px;padding:0 12px;font-weight:700;cursor:pointer;color:var(--ink)}
 .navBtn:hover{border-color:var(--brand);color:var(--brand)}
 .navBtn:disabled{opacity:.5;cursor:default}
