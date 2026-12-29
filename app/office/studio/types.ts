@@ -9,6 +9,8 @@ export const FORMATS: [Format, string, string][] = [
   ["reel", "Reel", "🎬"], ["short", "Short", "📱"], ["youtube", "YouTube video", "▶️"], ["post", "Post", "📝"],
   ["carousel", "Carousel", "🖼️"], ["blog", "Blog article", "📰"], ["email", "Email", "✉️"], ["newsletter", "Newsletter", "📬"],
 ];
+/** Formats that need a video before they can go out. */
+export const VIDEO_FORMATS: Format[] = ["reel", "short", "youtube"];
 export const CHANNELS: [string, string][] = [["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"], ["tiktok", "TikTok"], ["linkedin", "LinkedIn"], ["x", "X"], ["website", "Website"], ["email", "Email"]];
 export const STATUSES: [Status, string][] = [["idea", "Idea"], ["drafting", "Drafting"], ["ready", "Ready"], ["scheduled", "Scheduled"], ["published", "Published"], ["archived", "Archived"]];
 export type Draft = {

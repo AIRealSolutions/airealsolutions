@@ -32,7 +32,7 @@ async function record(rest: Rest, row: Record<string, unknown>) {
 }
 
 /** Refuse new AI work once the month's spend reaches the owner's budget (when one is set). */
-async function checkBudget(rest: Rest) {
+export async function checkBudget(rest: Rest) {
   let budget: number | null = null, spent = 0;
   try {
     const [b, s] = await Promise.all([
