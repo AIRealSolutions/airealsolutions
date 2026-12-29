@@ -14,7 +14,7 @@ const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
 type Media = Awaited<ReturnType<typeof openClip>> | { image: ImageBitmap };
 type Seg = { scene: Scene | null; start: number; dur: number; media?: Media; captions: { text: string; from: number; to: number }[] };
-export type Prepared = { segs: Seg[]; total: number; audio: AudioBuffer | null; logo?: ImageBitmap; spec: ReelSpec; businessName: string; disclaimers: string; close: () => void };
+export type Prepared = { segs: Seg[]; total: number; audio: AudioBuffer | null; logo?: ImageBitmap; spec: ReelSpec; businessName: string; disclaimers: string; voiceProblem?: string; close: () => void };
 export type Source = { spec: ReelSpec; assets: Asset[]; kit: BrandKit | null; businessName: string };
 
 const stopIf = (signal?: AbortSignal) => { if (signal?.aborted) throw new DOMException("Stopped.", "AbortError"); };
@@ -112,14 +112,23 @@ export async function prepare({ spec, assets, kit, businessName }: Source, onSte
     }
 
     const voice = spec.voice || "";
+    let voiceProblem: string | undefined;
     const lines: (AudioBuffer | null)[] = scenes.map(() => null);
     if (voice) {
       const todo = scenes.map((s, i) => [i, s.sound ? "" : spoken(s.say)] as const).filter(([, t]) => t);
       let done = 0;
       const next = todo.values();
       await Promise.all([0, 1, 2].map(async () => {
-        for (const [i, text] of next) { stopIf(signal); onStep?.(`Recording the voice (${done + 1} of ${todo.length})`); lines[i] = await speak(text, voice); done++; }
+        for (const [i, text] of next) {
+          stopIf(signal);
+          if (voiceProblem) return;
+          onStep?.(`Recording the voice (${done + 1} of ${todo.length})`);
+          try { lines[i] = await speak(text, voice).catch(() => speak(text, voice)); done++; } // one retry for a hiccup
+          catch (e) { voiceProblem = e instanceof Error ? e.message : "The voice could not be recorded."; }
+        }
       }));
+      // A video that is only partly spoken is worse than one with captions and music, so it is all or nothing.
+      if (voiceProblem) lines.fill(null);
     }
     stopIf(signal);
 
@@ -179,7 +188,7 @@ export async function prepare({ spec, assets, kit, businessName }: Source, onSte
       }
       audio = await ctx.startRendering();
     }
-    return { segs, total, audio, logo, spec, businessName, disclaimers: kit?.disclaimers || "", close };
+    return { segs, total, audio, logo, spec, businessName, disclaimers: kit?.disclaimers || "", voiceProblem, close };
   } catch (e) { close(); throw e; }
 }
 
@@ -394,19 +403,19 @@ export async function render(p: Prepared, canvas: HTMLCanvasElement, onProgress:
 /** Let the page repaint and take clicks. Not a timer: those slow to a crawl in a background tab. */
 const breathe = () => new Promise<void>((ok) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); });
 
-/** Play the video on the canvas in real time, with its sound. Resolves at the end or when stopped. */
-export async function play(p: Prepared, canvas: HTMLCanvasElement, onProgress: (x: number) => void, signal: AbortSignal) {
+/** Play the video on the canvas in real time. Create `sound` in the click itself, and close it after: Safari blocks audio started later. */
+export async function play(p: Prepared, canvas: HTMLCanvasElement, sound: AudioContext, onProgress: (x: number) => void, signal: AbortSignal) {
   const [width, height] = SHAPES[p.spec.shape || "vertical"];
   canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext("2d")!, sound = new AudioContext();
-  try {
-    await sound.resume();
-    if (p.audio) { const src = sound.createBufferSource(); src.buffer = p.audio; src.connect(sound.destination); src.start(); }
-    const t0 = sound.currentTime;
-    for (let t = 0; t < p.total && !signal.aborted; t = sound.currentTime - t0) {
-      await drawFrame(ctx, p, t);
-      onProgress(t / p.total);
-      await new Promise((ok) => requestAnimationFrame(ok));
-    }
-  } finally { void sound.close(); }
+  const ctx = canvas.getContext("2d")!;
+  // Where the browser refuses to play sound, resume() never settles; show the pictures anyway.
+  await Promise.race([sound.resume(), new Promise((ok) => setTimeout(ok, 600))]);
+  const clock = sound.state === "running" ? () => sound.currentTime : () => performance.now() / 1000;
+  if (p.audio) { const src = sound.createBufferSource(); src.buffer = p.audio; src.connect(sound.destination); src.start(); }
+  const t0 = clock();
+  for (let t = 0; t < p.total && !signal.aborted; t = clock() - t0) {
+    await drawFrame(ctx, p, t);
+    onProgress(t / p.total);
+    await new Promise((ok) => requestAnimationFrame(ok));
+  }
 }

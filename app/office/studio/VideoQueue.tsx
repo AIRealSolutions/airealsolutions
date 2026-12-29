@@ -20,6 +20,7 @@ export default function VideoQueue({ items, businesses, onChanged }: { items: Co
   const [results, setResults] = useState<Record<string, Result>>({});
   const [running, setRunning] = useState(false);
   const [voiceReady, setVoiceReady] = useState<boolean | null>(null);
+  const [voiceProblem, setVoiceProblem] = useState("");
   const [set, setSet] = useState({ look: "bold" as Look, voice: "ash", music: "auto", captions: true });
   const [error, setError] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -36,7 +37,7 @@ export default function VideoQueue({ items, businesses, onChanged }: { items: Co
     } catch (e) { setError(e instanceof Error ? e.message : "Could not check which ideas have videos."); }
   }, [attached]);
   useEffect(() => { void check(); }, [check]);
-  useEffect(() => { api<{ configured: boolean }>("/api/office/studio/voice").then((r) => { setVoiceReady(r.configured); if (!r.configured) setSet((s) => ({ ...s, voice: "" })); }, () => setVoiceReady(null)); }, []);
+  useEffect(() => { api<{ configured: boolean; problem?: string }>("/api/office/studio/voice").then((r) => { setVoiceReady(r.configured); setVoiceProblem(r.problem || ""); if (!r.configured) setSet((s) => ({ ...s, voice: "" })); }, () => setVoiceReady(null)); }, []);
   useEffect(() => () => stop.current?.abort(), []);
   useEffect(() => {
     if (!running) return;
@@ -65,9 +66,9 @@ export default function VideoQueue({ items, businesses, onChanged }: { items: Co
       if (control.signal.aborted) { put(c.id, { state: "failed", note: "Not started." }); continue; }
       put(c.id, { state: "working", step: { label: "Starting" } });
       try {
-        const { asset, out } = await produce(c.id, set, businesses.find((b) => b.id === c.business_id)?.name || "", canvas.current!, (step) => put(c.id, { state: "working", step }), control.signal);
+        const { asset, out, voiceProblem: silent } = await produce(c.id, set, businesses.find((b) => b.id === c.business_id)?.name || "", canvas.current!, (step) => put(c.id, { state: "working", step }), control.signal);
         const url = (await libraryLinks([asset.storage_path]).catch(() => ({} as Record<string, string>)))[asset.storage_path];
-        put(c.id, { state: "done", url, note: `${Math.round(out.seconds)} seconds.${madeWith(out)}` });
+        put(c.id, { state: "done", url, note: `${Math.round(out.seconds)} seconds.${madeWith(out)}${silent ? ` Made without the voice: ${silent}` : ""}` });
         await onChanged();
       } catch (e) {
         put(c.id, { state: "failed", note: wasStopped(e) ? "Stopped." : e instanceof Error ? e.message : "Could not make this one." });
@@ -96,7 +97,7 @@ export default function VideoQueue({ items, businesses, onChanged }: { items: Co
         <label className={styles.field}>Music<select disabled={running} value={set.music} onChange={(e) => setSet({ ...set, music: e.target.value })}><option value="auto">Match the video</option>{MUSIC.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label className={styles.checkLine}><input type="checkbox" disabled={running} checked={set.captions} onChange={(e) => setSet({ ...set, captions: e.target.checked })} />Captions</label>
       </div>
-      {voiceReady === false && <small className={styles.muted}>The voice isn&apos;t set up yet (add OPENAI_API_KEY in Vercel), so videos will have captions and music.</small>}
+      {voiceReady === false && <div className={styles.note} style={{ margin: "10px 0 0" }}>The voice is off, so videos will have captions and music. {voiceProblem}</div>}
       <div className={styles.rowActions} style={{ justifyContent: "flex-start", margin: "12px 0" }}>
         {running
           ? <button type="button" className="button button-secondary" onClick={() => stop.current?.abort()}>Stop</button>
