@@ -7,12 +7,14 @@ import { useBusinesses } from "../../useBusinesses";
 import { api } from "../../../factory/connections/session";
 import { officeDelete, officeInsert, officePatch, officeRest, prettyDateTime } from "../../lib/client";
 import {
-  ASSET_SELECT, CHANNELS, CONTENT_SELECT, FORMATS, formatIcon, kindOf, libraryLinks, STATUSES, toLocalInput, uploadToLibrary,
+  ASSET_SELECT, CHANNELS, FORMATS, formatIcon, kindOf, libraryLinks, STATUSES, toLocalInput, uploadToLibrary, VIDEO_FORMATS,
   type Asset, type Content, type Draft, type Format, type Status,
 } from "../types";
 import type { BrandKit } from "../types";
 import Publish from "./Publish";
-import ReelMaker, { type ReelSpec } from "./ReelMaker";
+import ReelMaker from "./ReelMaker";
+import { loadPiece } from "../video/produce";
+import type { StudioContent } from "../video/spec";
 
 /** Which draft fields each format uses. */
 const FIELDS: Record<Format, (keyof Draft)[]> = {
@@ -34,7 +36,7 @@ const METRICS = ["views", "likes", "comments", "shares", "clicks", "leads"];
 
 export default function ContentEditor({ id }: { id: string }) {
   const { businesses } = useBusinesses();
-  const [c, setC] = useState<(Content & { reel?: ReelSpec }) | null>(null);
+  const [c, setC] = useState<StudioContent | null>(null);
   const [kit, setKit] = useState<BrandKit | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -49,16 +51,14 @@ export default function ContentEditor({ id }: { id: string }) {
 
   const load = useCallback(async () => {
     try {
-      // `reel` arrives with phase 7; fall back so the editor still works before that migration.
-      const x = (await officeRest<(Content & { reel?: ReelSpec })[]>(`office_content?id=eq.${id}&select=${CONTENT_SELECT},reel&limit=1`)
-        .catch(() => officeRest<Content[]>(`office_content?id=eq.${id}&select=${CONTENT_SELECT}&limit=1`)))[0];
+      const x = await loadPiece(id);
       if (!x) { setError("Content not found."); return; }
       const a = await officeRest<Asset[]>(`office_assets?or=(business_id.eq.${x.business_id},business_id.is.null)&select=${ASSET_SELECT}&order=created_at.desc&limit=100`);
       setC(x); setDraft(x.draft || {}); setAssets(a); setDirty(false);
       officeRest<BrandKit[]>(`office_brand_kits?business_id=eq.${x.business_id}&select=*&limit=1`).then((k) => setKit(k[0] || null), () => setKit(null));
       setWhen(toLocalInput(x.scheduled_at)); setUrl(x.published_url || "");
       setMetrics(Object.fromEntries(METRICS.map((m) => [m, x.metrics?.[m] != null ? String(x.metrics[m]) : ""])));
-      setLinks(await libraryLinks(a.filter((y) => y.kind === "image" || y.kind === "logo").map((y) => y.storage_path)));
+      setLinks(await libraryLinks(a.filter((y) => y.kind === "image" || y.kind === "logo" || (y.kind === "video" && x.asset_ids.includes(y.id))).map((y) => y.storage_path)));
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load."); }
   }, [id]);
   useEffect(() => { void load(); }, [load]);
@@ -71,7 +71,7 @@ export default function ContentEditor({ id }: { id: string }) {
       setMetrics(Object.fromEntries(METRICS.map((m) => [m, x.metrics?.[m] != null ? String(x.metrics[m]) : ""])));
       const a = await officeRest<Asset[]>(`office_assets?or=(business_id.eq.${x.business_id},business_id.is.null)&select=${ASSET_SELECT}&order=created_at.desc&limit=100`);
       setAssets(a);
-      setLinks(await libraryLinks(a.filter((y) => y.kind === "image" || y.kind === "logo").map((y) => y.storage_path)));
+      setLinks(await libraryLinks(a.filter((y) => y.kind === "image" || y.kind === "logo" || (y.kind === "video" && x.asset_ids.includes(y.id))).map((y) => y.storage_path)));
     } catch { /* keep what is on screen */ }
   }, [id]);
 
@@ -216,7 +216,7 @@ export default function ContentEditor({ id }: { id: string }) {
             <div className={styles.thumbGrid}>
               {attached.map((a) => (
                 <figure key={a.id} className={styles.thumb}>
-                  {links[a.storage_path] ? <img src={links[a.storage_path]} alt={a.caption || a.file_name} /> : <span className={styles.thumbIcon}>{a.kind === "video" ? "🎞️" : "📄"}</span>}
+                  {links[a.storage_path] ? (a.kind === "video" ? <video src={links[a.storage_path]} controls playsInline preload="metadata" /> : <img src={links[a.storage_path]} alt={a.caption || a.file_name} />) : <span className={styles.thumbIcon}>{a.kind === "video" ? "🎞️" : "📄"}</span>}
                   <figcaption>{a.file_name}<button type="button" className={styles.linkButton} onClick={() => void patch({ asset_ids: c.asset_ids.filter((x) => x !== a.id) })}>Remove</button></figcaption>
                 </figure>
               ))}
@@ -227,7 +227,7 @@ export default function ContentEditor({ id }: { id: string }) {
                 <div className={styles.thumbGrid}>
                   {assets.filter((a) => !c.asset_ids.includes(a.id)).slice(0, 24).map((a) => (
                     <button key={a.id} type="button" className={styles.thumb} onClick={() => void patch({ asset_ids: [...c.asset_ids, a.id] })} title={`Attach ${a.file_name}`}>
-                      {links[a.storage_path] ? <img src={links[a.storage_path]} alt="" /> : <span className={styles.thumbIcon}>{a.kind === "video" ? "🎞️" : "📄"}</span>}
+                      {links[a.storage_path] && a.kind !== "video" ? <img src={links[a.storage_path]} alt="" /> : <span className={styles.thumbIcon}>{a.kind === "video" ? "🎞️" : "📄"}</span>}
                       <span className={styles.thumbName}>{a.file_name}</span>
                     </button>
                   ))}
@@ -247,9 +247,9 @@ export default function ContentEditor({ id }: { id: string }) {
           <button type="button" className={styles.linkButton} style={{ justifySelf: "start" }} onClick={async () => { if (!window.confirm("Delete this content piece? Its media stays in the Library.")) return; try { await officeDelete("office_content", c.id); window.location.assign("/office/studio"); } catch (e) { setError(e instanceof Error ? e.message : "Could not delete."); } }}>Delete</button>
         </div>
       </div>
-      {(c.format === "reel" || c.format === "short" || c.format === "youtube") && (
+      {VIDEO_FORMATS.includes(c.format) && (
         <div style={{ marginTop: 16 }}>
-          <ReelMaker content={{ ...c, draft }} assets={assets} links={links} kit={kit} businessName={biz?.name || ""} onSaved={async (m) => { setMsg(m); await refresh(); }} />
+          <ReelMaker content={{ ...c, draft }} assets={assets} kit={kit} businessName={biz?.name || ""} saveDraft={async () => { if (dirty) await saveDraft(); }} onSaved={async (m) => { setMsg(m); await refresh(); }} />
         </div>
       )}
     </section>

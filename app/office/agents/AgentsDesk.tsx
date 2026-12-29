@@ -28,6 +28,7 @@ const AGENTS: [string, string, string][] = [
   ["advisor", "Advisor", "Answers questions about a business with one-click tasks you choose to add."],
   ["content-ideas", "Content Ideas", "Suggests posts and videos; you add the ones you like."],
   ["content-writer", "Content Writer", "Writes scripts and captions; posting waits for your Publish."],
+  ["video-director", "Video Director", "Turns a draft into scenes, narration and visuals; you can edit every scene."],
 ];
 const name = (a: string) => AGENTS.find(([k]) => k === a)?.[1] || a;
 const money = (n: number) => `$${n < 10 ? n.toFixed(2) : n.toFixed(0)}`;

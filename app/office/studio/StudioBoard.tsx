@@ -7,12 +7,13 @@ import { useBusinesses } from "../useBusinesses";
 import { api } from "../../factory/connections/session";
 import { officeInsert, officePatch, officeRest, officeToday, shiftDate, type Business } from "../lib/client";
 import {
-  ASSET_SELECT, CHANNELS, CONTENT_SELECT, dayOf, FORMATS, formatIcon, formatLabel, STATUSES, timeOf, weekSlot,
+  ASSET_SELECT, CHANNELS, CONTENT_SELECT, dayOf, FORMATS, formatIcon, formatLabel, STATUSES, timeOf, VIDEO_FORMATS, weekSlot,
   type Asset, type BrandKit, type Content, type Format,
 } from "./types";
 import Channels from "./Channels";
+import VideoQueue from "./VideoQueue";
 
-type Tab = "calendar" | "pipeline" | "ideas" | "brand" | "channels";
+type Tab = "calendar" | "pipeline" | "ideas" | "videos" | "brand" | "channels";
 type Idea = { title: string; format: Format; channels: string[]; angle: string; week: number; why: string };
 
 export default function StudioBoard() {
@@ -20,6 +21,8 @@ export default function StudioBoard() {
   const [tab, setTab] = useState<Tab>("calendar");
   const [content, setContent] = useState<Content[]>([]);
   const [filter, setFilter] = useState("");
+  const [videosOpened, setVideosOpened] = useState(false);
+  useEffect(() => { if (tab === "videos") setVideosOpened(true); }, [tab]);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
 
@@ -54,14 +57,16 @@ export default function StudioBoard() {
       <ErrorBox message={bizError || error} />
       {msg && <div className={styles.note} role="status">{msg}</div>}
       <div className={styles.tabs} role="tablist">
-        {([["calendar", "Calendar"], ["pipeline", "Pipeline"], ["ideas", "AI ideas"], ["brand", "Brand kits"], ["channels", "Channels"]] as [Tab, string][]).map(([k, l]) => (
+        {([["calendar", "Calendar"], ["pipeline", "Pipeline"], ["ideas", "AI ideas"], ["videos", "Make videos"], ["brand", "Brand kits"], ["channels", "Channels"]] as [Tab, string][]).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? styles.tabActive : undefined} onClick={() => choose(k)}>{l}</button>
         ))}
       </div>
       {(tab === "calendar" || tab === "pipeline") && <NewContent businesses={businesses} defaultBusiness={filter} onCreated={(id) => window.location.assign(`/office/studio/${id}`)} onError={setError} />}
       {tab === "calendar" && <Calendar items={shown} businesses={businesses} />}
       {tab === "pipeline" && <Pipeline items={shown} businesses={businesses} onChanged={load} onError={setError} />}
-      {tab === "ideas" && <Ideas businesses={businesses} defaultBusiness={filter} onAdded={async (n) => { setMsg(`Added ${n} idea${n === 1 ? "" : "s"} to the calendar.`); await load(); }} onError={setError} />}
+      {tab === "ideas" && <Ideas businesses={businesses} defaultBusiness={filter} onAdded={async (n, videos) => { await load(); if (videos) choose("videos"); setMsg(`Added ${n} idea${n === 1 ? "" : "s"} to the calendar.${videos ? " Pick the ones to make into videos now." : ""}`); }} onError={setError} />}
+      {/* Stays mounted once opened, so a batch keeps running while you look at another tab. */}
+      {(tab === "videos" || videosOpened) && <div hidden={tab !== "videos"}><VideoQueue items={shown} businesses={businesses} onChanged={load} /></div>}
       {tab === "channels" && <Channels businesses={businesses} defaultBusiness={filter} onMsg={setMsg} onError={setError} />}
       {tab === "brand" && <BrandKits businesses={businesses} defaultBusiness={filter} onMsg={setMsg} onError={setError} />}
     </section>
@@ -180,7 +185,7 @@ function Pipeline({ items, businesses, onChanged, onError }: { items: Content[];
   );
 }
 
-function Ideas({ businesses, defaultBusiness, onAdded, onError }: { businesses: Business[]; defaultBusiness: string; onAdded: (n: number) => Promise<void>; onError: (m: string) => void }) {
+function Ideas({ businesses, defaultBusiness, onAdded, onError }: { businesses: Business[]; defaultBusiness: string; onAdded: (n: number, videos: boolean) => Promise<void>; onError: (m: string) => void }) {
   const [business, setBusiness] = useState(defaultBusiness);
   const [count, setCount] = useState(8);
   const [weeks, setWeeks] = useState(4);
@@ -199,7 +204,7 @@ function Ideas({ businesses, defaultBusiness, onAdded, onError }: { businesses: 
     } catch (e) { onError(e instanceof Error ? e.message : "Could not get ideas."); }
     finally { setBusy(""); }
   }
-  async function add() {
+  async function add(videos: boolean) {
     setBusy("add");
     try {
       const chosen = ideas.filter((_, i) => picked.has(i));
@@ -213,7 +218,7 @@ function Ideas({ businesses, defaultBusiness, onAdded, onError }: { businesses: 
         });
       }
       setIdeas([]);
-      await onAdded(chosen.length);
+      await onAdded(chosen.length, videos);
     } catch (e) { onError(e instanceof Error ? e.message : "Could not add them."); }
     finally { setBusy(""); }
   }
@@ -243,7 +248,10 @@ function Ideas({ businesses, defaultBusiness, onAdded, onError }: { businesses: 
               </li>
             ))}
           </ul>
-          <div className={styles.rowEnd}><button className="button button-primary" disabled={!!busy || picked.size === 0} onClick={() => void add()}>{busy === "add" ? "Adding…" : `Add ${picked.size} to the calendar`}</button></div>
+          <div className={styles.rowEnd}>
+            <button className="button button-secondary" disabled={!!busy || picked.size === 0} onClick={() => void add(false)}>{busy === "add" ? "Adding…" : `Add ${picked.size} to the calendar`}</button>
+            {ideas.some((i, k) => picked.has(k) && VIDEO_FORMATS.includes(i.format)) && <button className="button button-primary" disabled={!!busy} onClick={() => void add(true)}>Add and make the videos</button>}
+          </div>
         </>
       )}
     </article>
